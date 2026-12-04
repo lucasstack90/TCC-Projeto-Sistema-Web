@@ -28,6 +28,7 @@ use Controllers\EstoqueController;
 use Controllers\MetaController;
 use Controllers\RelatorioController;
 use Controllers\ResgateController;
+use Controllers\TitularController;
 use Controllers\UsuarioController;
 use Controllers\VeterinarioController;
 use Controllers\VoluntarioController;
@@ -49,6 +50,8 @@ return function (Router $r): void {
     $r->post('/api/auth/login', [AuthController::class, 'login'], [VerificarCsrf::class]);
     // Formulário público de inscrição de voluntários (Pages/voluntario-cadastro.html).
     $r->post('/api/voluntarios/inscricao', [VoluntarioController::class, 'inscricao'], [VerificarCsrf::class]);
+    // Política de privacidade (Pages/privacidade.html): contato da ONG e do encarregado de dados.
+    $r->get('/api/privacidade', [RelatorioController::class, 'privacidade']);
 
     // --- Exigem login ---------------------------------------------------
     $r->grupo([Autenticar::class], function (Router $r) use ($pode, $grava): void {
@@ -99,6 +102,13 @@ return function (Router $r): void {
         $r->put('/api/voluntarios/{id}', [VoluntarioController::class, 'update'], $grava('voluntarios.gerenciar'));
         $r->patch('/api/voluntarios/{id}/status', [VoluntarioController::class, 'status'], $grava('voluntarios.aprovar', 'voluntarios.gerenciar'));
         $r->delete('/api/voluntarios/{id}', [VoluntarioController::class, 'destroy'], $grava('voluntarios.gerenciar'));
+
+        // Direitos do titular (LGPD): exportar e anonimizar dados pessoais (coordenação).
+        $r->get('/api/adotantes/{id}/dados-pessoais', [TitularController::class, 'exportarAdotante'], $pode('titulares.gerenciar'));
+        $r->post('/api/adotantes/{id}/anonimizar', [TitularController::class, 'anonimizarAdotante'], $grava('titulares.gerenciar'));
+        $r->get('/api/voluntarios/{id}/dados-pessoais', [TitularController::class, 'exportarVoluntario'], $pode('titulares.gerenciar'));
+        $r->post('/api/voluntarios/{id}/anonimizar', [TitularController::class, 'anonimizarVoluntario'], $grava('titulares.gerenciar'));
+        $r->get('/api/lgpd/solicitacoes', [TitularController::class, 'solicitacoes'], $pode('titulares.gerenciar'));
 
         // Doações: o controller confere o tipo (financeira = caixa; material = doacoes.material).
         $verDoacoes = $pode('financeiro.gerenciar', 'doacoes.material');

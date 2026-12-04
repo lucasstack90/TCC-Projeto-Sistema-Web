@@ -144,6 +144,7 @@ fieldset legend.section-title { float: none; width: auto; }
 .signup-done p { margin: 0 auto 20px; max-width: 440px; color: var(--muted-foreground); }
 
 .signup-footer { padding: 22px 16px 26px; color: var(--muted-foreground); font-size: 11px; text-align: center; }
+.signup-footer a { color: inherit; text-decoration: underline; text-underline-offset: 2px; }
 
 /* ---------- Responsividade ---------- */
 @media (max-width: 860px) {

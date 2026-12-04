@@ -70,8 +70,12 @@ final class VoluntarioController extends Controller
     public function update(string $id): void
     {
         $id = (int) $id;
-        if (!$this->voluntarios->encontrar($id)) {
+        $atual = $this->voluntarios->encontrar($id);
+        if (!$atual) {
             $this->erro('Voluntário não encontrado.', 404);
+        }
+        if (!empty($atual['anonimizado_em'])) {
+            $this->erro('Cadastro anonimizado (LGPD): não pode ser editado.', 422);
         }
         $dados = $this->req->todos();
         $this->validar($dados, $id);
@@ -87,6 +91,9 @@ final class VoluntarioController extends Controller
         $atual = $this->voluntarios->encontrar($id);
         if (!$atual) {
             $this->erro('Voluntário não encontrado.', 404);
+        }
+        if (!empty($atual['anonimizado_em'])) {
+            $this->erro('Cadastro anonimizado (LGPD): não pode ser reativado.', 422);
         }
         $novo = (string) $this->req->input('status');
         $permissao = Voluntario::TRANSICOES[$atual['status']][$novo] ?? null;

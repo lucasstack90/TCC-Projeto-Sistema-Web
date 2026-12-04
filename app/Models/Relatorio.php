@@ -19,6 +19,7 @@ final class Relatorio extends Model
             'name' => 'ong_nome', 'cnpj' => 'ong_cnpj', 'address' => 'ong_endereco', 'city' => 'ong_cidade',
             'phone' => 'ong_telefone', 'email' => 'ong_email', 'legalRep' => 'representante',
             'legalRole' => 'representante_cargo', 'vetName' => 'veterinario_nome', 'vetRegistry' => 'veterinario_registro',
+            'dpoName' => 'encarregado_nome', 'dpoEmail' => 'encarregado_email',
         ],
         'partnership' => [
             'instrument' => 'instrumento', 'grantor' => 'concedente', 'object' => 'objeto',
@@ -34,7 +35,7 @@ final class Relatorio extends Model
     public const TAMANHOS = [
         'ong_nome' => 150, 'ong_cnpj' => 20, 'ong_endereco' => 200, 'ong_cidade' => 80, 'ong_telefone' => 20,
         'ong_email' => 160, 'representante' => 120, 'representante_cargo' => 80, 'veterinario_nome' => 120,
-        'veterinario_registro' => 40, 'instrumento' => 200, 'concedente' => 200, 'objeto' => 1000,
+        'veterinario_registro' => 40, 'encarregado_nome' => 120, 'encarregado_email' => 160, 'instrumento' => 200, 'concedente' => 200, 'objeto' => 1000,
     ];
 
     public function paraApi(): array
@@ -97,5 +98,26 @@ final class Relatorio extends Model
             ':p' => $periodo, ':a' => $texto['activities'] ?: null, ':d' => $texto['difficulties'] ?: null,
             ':n' => $texto['nextSteps'] ?: null, ':u' => $usuarioId,
         ]);
+    }
+
+    /**
+     * O que a página pública de privacidade mostra: só o contato institucional
+     * da ONG e do encarregado de dados (nada de dado pessoal de titulares).
+     */
+    public function contatoPrivacidade(): array
+    {
+        $l = $this->db()->query(
+            'SELECT ong_nome, ong_cnpj, ong_cidade, ong_telefone, ong_email, encarregado_nome, encarregado_email
+               FROM relatorio_configuracao WHERE id = 1'
+        )->fetch() ?: [];
+        return [
+            'org'      => (string) ($l['ong_nome'] ?? ''),
+            'cnpj'     => (string) ($l['ong_cnpj'] ?? ''),
+            'city'     => (string) ($l['ong_cidade'] ?? ''),
+            'phone'    => (string) ($l['ong_telefone'] ?? ''),
+            'email'    => (string) ($l['ong_email'] ?? ''),
+            'dpoName'  => (string) ($l['encarregado_nome'] ?? ''),
+            'dpoEmail' => (string) ($l['encarregado_email'] ?? ''),
+        ];
     }
 }

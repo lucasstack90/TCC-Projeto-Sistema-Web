@@ -60,6 +60,8 @@ final class Voluntario extends Model
         $out['createdAt'] = $linha['data_cadastro'];
         // Quantos resgates a pessoa atendeu (quem tem resgate não pode ser excluído).
         $out['rescues']   = (int) ($linha['resgates'] ?? 0);
+        // Anonimizado (LGPD): fica só para o histórico dos resgates, sem edição.
+        $out['anonymized'] = !empty($linha['anonimizado_em']);
         return $out;
     }
 
@@ -148,6 +150,50 @@ final class Voluntario extends Model
     {
         $stmt = $this->db()->prepare('UPDATE voluntarios SET status = :s, atualizado_por = :u WHERE id = :id');
         $stmt->execute([':s' => $status, ':u' => $usuarioId, ':id' => $id]);
+    }
+
+    // ------------------------------------------------------------------
+    // Direitos do titular (LGPD)
+    // ------------------------------------------------------------------
+
+    /** Tudo o que o sistema guarda da pessoa, para entregar a ela (exportação). */
+    public function dadosPessoais(int $id): ?array
+    {
+        $linha = $this->encontrar($id);
+        if (!$linha || !empty($linha['anonimizado_em'])) {
+            return null;
+        }
+        $cadastro = $this->paraApi($linha);
+        unset($cadastro['rescues'], $cadastro['anonymized']);
+        $cadastro['consentAt'] = (string) ($linha['consentimento_em'] ?? '');
+
+        $stmt = $this->db()->prepare(
+            'SELECT id, data, bairro, cidade, etapa FROM resgates WHERE responsavel_id = :id ORDER BY data, id'
+        );
+        $stmt->execute([':id' => $id]);
+        return [
+            'cadastro' => $cadastro,
+            'resgatesSobSuaResponsabilidade' => array_map(fn (array $r): array => [
+                'codigo' => sprintf('RES-%04d', $r['id']), 'data' => $r['data'],
+                'local' => trim($r['bairro'] . ' — ' . $r['cidade'], ' —'), 'etapa' => $r['etapa'],
+            ], $stmt->fetchAll()),
+        ];
+    }
+
+    /**
+     * Apaga os dados pessoais (nome, contato, disponibilidade, anotações) e
+     * inativa. Fica só o número do cadastro, ligado aos resgates que a pessoa
+     * atendeu, com o nome "Voluntário anonimizado".
+     */
+    public function anonimizar(int $id, ?int $usuarioId): void
+    {
+        $this->db()->prepare(
+            "UPDATE voluntarios SET
+                nome = 'Voluntário anonimizado', email = :email, telefone = '', experiencia = NULL,
+                observacoes = NULL, habilidades = '', dias = '', turnos = '', status = 'Inativo',
+                consentimento = 0, anonimizado_em = NOW(), anonimizado_por = :u, atualizado_por = :u2
+              WHERE id = :id AND anonimizado_em IS NULL"
+        )->execute([':email' => "anonimizado-{$id}@invalido.local", ':u' => $usuarioId, ':u2' => $usuarioId, ':id' => $id]);
     }
 
     /** "Resgate,Transporte" -> ["Resgate", "Transporte"] */

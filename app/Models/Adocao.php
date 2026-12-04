@@ -31,7 +31,7 @@ final class Adocao extends Model
     {
         // Nome do adotante abreviado e bairro: o relatório mostra só isso (LGPD),
         // inclusive para perfis que não acessam o cadastro de adotantes.
-        $sql = 'SELECT o.*, a.nome AS adotante_nome, a.bairro AS adotante_bairro
+        $sql = 'SELECT o.*, a.nome AS adotante_nome, a.bairro AS adotante_bairro, a.anonimizado_em AS adotante_anonimizado
                   FROM adocoes o JOIN adotantes a ON a.id = o.adotante_id'
             . ($id ? ' WHERE o.id = :id' : '') . ' ORDER BY o.aberto_em DESC, o.id DESC';
         $stmt = $this->db()->prepare($sql);
@@ -56,7 +56,7 @@ final class Adocao extends Model
                 'id'              => (int) $l['id'],
                 'animalId'        => (int) $l['animal_id'],
                 'adopterId'       => (int) $l['adotante_id'],
-                'adopterShort'    => self::abreviar($l['adotante_nome']),
+                'adopterShort'    => $l['adotante_anonimizado'] ? 'Titular anonimizado' : self::abreviar($l['adotante_nome']),
                 'adopterDistrict' => (string) ($l['adotante_bairro'] ?? ''),
                 'stage'           => $l['etapa'],
                 'openedAt'        => $l['aberto_em'],
@@ -111,6 +111,16 @@ final class Adocao extends Model
         );
         $stmt->execute([':a' => $animalId, ':p' => $adotanteId]);
         return (bool) $stmt->fetchColumn();
+    }
+
+    /** Processos ainda abertos (Novo, Em análise, Aprovada) do adotante. */
+    public function emAndamentoDoAdotante(int $adotanteId): int
+    {
+        $stmt = $this->db()->prepare(
+            "SELECT COUNT(*) FROM adocoes WHERE adotante_id = :a AND etapa IN ('Novo', 'Em análise', 'Aprovada')"
+        );
+        $stmt->execute([':a' => $adotanteId]);
+        return (int) $stmt->fetchColumn();
     }
 
     public function processosDoAdotante(int $adotanteId): int

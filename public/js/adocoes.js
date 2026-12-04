@@ -125,7 +125,7 @@ function processHtml(o) {
         ${PawUtils.animalPhoto(animal, 'process-photo', 'process-photo placeholder')}
         <div><strong>${escapeHtml(animal?.name ?? 'Animal removido')}</strong><small>${animalCode(o.animalId)} · ${adoptionCode(o.id)}</small></div>
       </div>
-      <div class="process-field"><small>Adotante</small><strong>${escapeHtml(adopter?.name ?? 'Adotante removido')}</strong></div>
+      <div class="process-field"><small>Adotante</small><strong>${escapeHtml(adopter?.name ?? (o.adopterShort || 'Adotante removido'))}</strong></div>
       <div class="process-field"><small>${isActive(o) ? 'Aberto em' : 'Encerrado em'}</small><strong>${formatDate(isActive(o) ? o.openedAt : o.closedAt)}</strong></div>
       <div class="process-field">
         <small>Verificação ${done}/${PawData.CHECKLIST.length}</small>
@@ -217,6 +217,7 @@ function openAdopterForm(adopter = null) {
   $('adopterTitle').textContent = adopter ? 'Ficha do adotante' : 'Cadastrar adotante';
   $('saveAdopterButton').innerHTML = `<i class="bi bi-check2 me-2"></i>${adopter ? 'Salvar alterações' : 'Cadastrar adotante'}`;
   $('deleteAdopter').classList.toggle('d-none', !adopter);
+  $('adopterPrivacy').classList.toggle('d-none', !adopter);
   adopterModal.show();
 }
 
@@ -365,7 +366,7 @@ $('deleteAdopter').addEventListener('click', async () => {
     notify('Este adotante tem processos registrados e fica no histórico. Não é possível excluir.');
     return;
   }
-  if (!window.confirm(`Excluir o cadastro de ${adopter.name}?`)) return;
+  if (!window.confirm(`Excluir o cadastro de ${adopter.name}?\nOs dados pessoais e os documentos serão apagados (LGPD).`)) return;
   try {
     await Api.del(`/adotantes/${adopter.id}`);
   } catch (erro) {
@@ -377,6 +378,50 @@ $('deleteAdopter').addEventListener('click', async () => {
   adopterModal.hide();
   render();
   notify('Adotante excluído.');
+});
+
+// ================= Pedido do titular (LGPD) =================
+// Exportar: baixa um arquivo .json com tudo o que o sistema guarda da pessoa.
+$('exportAdopter').addEventListener('click', (e) => {
+  const adopter = findAdopter(Number($('adopterId').value));
+  if (!adopter) return;
+  PawUtils.gravando(e.currentTarget, async () => {
+    try {
+      const pacote = await Api.get(`/adotantes/${adopter.id}/dados-pessoais`);
+      PawUtils.baixarJson(`dados-pessoais-adotante-${adopter.id}.json`, pacote);
+      notify('Arquivo gerado. Entregue ao titular por um canal seguro.');
+    } catch (erro) {
+      notify(erroDaApi(erro));
+    }
+  });
+});
+
+// Anonimizar: apaga os dados pessoais e mantém só o histórico das adoções.
+$('anonymizeAdopter').addEventListener('click', (e) => {
+  const adopter = findAdopter(Number($('adopterId').value));
+  if (!adopter) return;
+  if (adoptions.some(o => o.adopterId === adopter.id && isActive(o))) {
+    notify('Há processo em andamento com este adotante. Conclua ou cancele antes de anonimizar.');
+    return;
+  }
+  if (!window.confirm(`Anonimizar o cadastro de ${adopter.name}?\nNome, CPF, contatos, endereço e documentos serão apagados e não podem ser recuperados. Os processos ficam no histórico como "Titular anonimizado".`)) return;
+  const nota = window.prompt('Observação para o registro (opcional): como o pedido chegou?', '');
+  if (nota === null) return;
+  PawUtils.gravando(e.currentTarget, async () => {
+    try {
+      await Api.post(`/adotantes/${adopter.id}/anonimizar`, { note: nota });
+      adoptions = await Api.get('/adocoes');
+    } catch (erro) {
+      notify(erroDaApi(erro));
+      return;
+    }
+    adopters = adopters.filter(p => p.id !== adopter.id);
+    PawData.set('adopters', adopters);
+    PawData.set('adoptions', adoptions);
+    adopterModal.hide();
+    render();
+    notify('Cadastro anonimizado. O pedido ficou registrado.');
+  });
 });
 
 // ================= Novo processo =================
@@ -487,7 +532,7 @@ function renderProcess() {
       <div class="summary-avatar"><i class="bi bi-person"></i></div>
       <div>
         <small>Adotante</small>
-        <strong>${escapeHtml(adopter?.name ?? 'Adotante removido')}</strong>
+        <strong>${escapeHtml(adopter?.name ?? (o.adopterShort || 'Adotante removido'))}</strong>
         ${adopter ? `
           <p>${escapeHtml(adopter.phone)} · ${escapeHtml(adopter.email)}</p>
           <p>${escapeHtml(adopter.housingType)} (${escapeHtml(adopter.ownership)}) · ${plural(adopter.residents, 'morador', 'moradores')}${adopter.hasYard ? ' · quintal' : ''}${adopter.hasChildren ? ' · crianças' : ''}</p>

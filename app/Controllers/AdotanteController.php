@@ -4,6 +4,7 @@ namespace Controllers;
 
 use Core\Config;
 use Core\Controller;
+use Core\Database;
 use Core\Documento;
 use Core\Validator;
 use Models\Adotante;
@@ -16,13 +17,14 @@ use Models\Adotante;
  *   GET    /api/adotantes/{id}                     show
  *   POST   /api/adotantes                          store
  *   PUT    /api/adotantes/{id}                     update
- *   DELETE /api/adotantes/{id}                     destroy           (exclusão lógica)
+ *   DELETE /api/adotantes/{id}                     destroy           (sai da lista já anonimizado)
  *   POST   /api/adotantes/{id}/documentos          enviarDocumento   { name, file: dataURL }
  *   GET    /api/adotantes/{id}/documentos/{doc}    documento         abre o arquivo no navegador
  *   DELETE /api/adotantes/{id}/documentos/{doc}    removerDocumento  (fica guardado com quem removeu)
  *
  * Adotante com processo de adoção não pode ser excluído (fica no histórico):
- * a regra é conferida aqui, no destroy.
+ * a regra é conferida aqui, no destroy. Para atender um pedido de eliminação
+ * de quem tem histórico, a coordenação usa a anonimização (TitularController).
  */
 final class AdotanteController extends Controller
 {
@@ -91,7 +93,10 @@ final class AdotanteController extends Controller
         if ((new \Models\Adocao())->processosDoAdotante((int) $id) > 0) {
             $this->erro('Este adotante tem processos registrados e fica no histórico. Não é possível excluir.', 422);
         }
-        $this->adotantes->excluir((int) $id, $this->usuarioId());
+        // Sem histórico, não há por que guardar os dados pessoais (LGPD): o
+        // cadastro sai da lista já anonimizado e os documentos são apagados.
+        $arquivos = Database::transacao(fn (): array => $this->adotantes->anonimizar((int) $id, $this->usuarioId()));
+        Adotante::apagarArquivos($arquivos);
         $this->ok(['removido' => (int) $id]);
     }
 

@@ -60,8 +60,10 @@ function cardHtml(v) {
         <span class="status-badge ${PawData.volunteerClass(v.status)}">${v.status}</span>
       </div>
       <div class="volunteer-contact">
-        <span><i class="bi bi-telephone"></i>${escapeHtml(v.phone)}</span>
-        <span><i class="bi bi-envelope"></i>${escapeHtml(v.email)}</span>
+        ${v.anonymized
+          ? '<span><i class="bi bi-shield-check"></i>Dados anonimizados (LGPD)</span>'
+          : `<span><i class="bi bi-telephone"></i>${escapeHtml(v.phone)}</span>
+        <span><i class="bi bi-envelope"></i>${escapeHtml(v.email)}</span>`}
       </div>
       <div class="skill-tags">${v.skills.map(s => `<span class="skill-tag">${escapeHtml(s)}</span>`).join('')}</div>
       <p class="volunteer-availability"><i class="bi bi-calendar-week"></i>${v.days.join(', ')} · ${v.shifts.join(', ')}</p>
@@ -172,8 +174,17 @@ function openForm(v = null) {
   if (v) renderStatus(v);
   $('deleteVolunteer').classList.toggle('d-none', !v);
   $('saveVolunteerButton').innerHTML = `<i class="bi bi-check2 me-2"></i>${v ? 'Salvar alterações' : 'Cadastrar voluntário'}`;
+  // Anonimizado (LGPD): só leitura, sem mudar situação, excluir ou exportar.
+  const anonimizado = Boolean(v?.anonymized);
+  $('volunteerPrivacy').classList.toggle('d-none', !v || anonimizado);
+  $('anonymizedNote').classList.toggle('d-none', !anonimizado);
+  if (anonimizado) {
+    $('statusBar').classList.add('d-none');
+    $('deleteVolunteer').classList.add('d-none');
+  }
+  $('saveVolunteerButton').classList.toggle('d-none', anonimizado);
   // Sem permissão de gerenciar (perfil equipe), a ficha fica só para leitura.
-  const editavel = podePerfil('voluntarios.gerenciar');
+  const editavel = podePerfil('voluntarios.gerenciar') && !anonimizado;
   form.querySelectorAll('input, select, textarea').forEach(el => { el.disabled = !editavel; });
   modal.show();
 }
@@ -291,4 +302,40 @@ $('vRole').innerHTML = PawData.ROLES.map(r => `<option>${r}</option>`).join('');
 PawData.iniciar(['volunteers'], () => {
   volunteers = PawData.loadVolunteers();
   render();
+});
+
+// ================= Pedido do titular (LGPD) =================
+// Exportar: baixa um arquivo .json com tudo o que o sistema guarda da pessoa.
+$('exportVolunteer').addEventListener('click', (e) => {
+  const v = findVolunteer(Number($('volunteerId').value));
+  if (!v) return;
+  PawUtils.gravando(e.currentTarget, async () => {
+    try {
+      const pacote = await Api.get(`/voluntarios/${v.id}/dados-pessoais`);
+      PawUtils.baixarJson(`dados-pessoais-voluntario-${v.id}.json`, pacote);
+      notify('Arquivo gerado. Entregue ao titular por um canal seguro.');
+    } catch (erro) {
+      notify(PawUtils.erroApi(erro));
+    }
+  });
+});
+
+// Anonimizar: apaga os dados pessoais e mantém o vínculo com os resgates atendidos.
+$('anonymizeVolunteer').addEventListener('click', (e) => {
+  const v = findVolunteer(Number($('volunteerId').value));
+  if (!v) return;
+  if (!window.confirm(`Anonimizar o cadastro de ${v.name}?\nNome, contatos, disponibilidade e anotações serão apagados e não podem ser recuperados. A pessoa fica inativa e os resgates continuam no histórico.`)) return;
+  const nota = window.prompt('Observação para o registro (opcional): como o pedido chegou?', '');
+  if (nota === null) return;
+  PawUtils.gravando(e.currentTarget, async () => {
+    try {
+      applyVolunteer(await Api.post(`/voluntarios/${v.id}/anonimizar`, { note: nota }));
+    } catch (erro) {
+      notify(PawUtils.erroApi(erro));
+      return;
+    }
+    modal.hide();
+    render();
+    notify('Cadastro anonimizado. O pedido ficou registrado.');
+  });
 });

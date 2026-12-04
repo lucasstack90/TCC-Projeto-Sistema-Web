@@ -123,8 +123,21 @@ const PawUtils = (() => {
     }
   }
 
+  // Entrega um objeto como arquivo .json para a pessoa salvar (exportação LGPD).
+  // O arquivo é montado na memória e baixado na hora: nada fica guardado no navegador.
+  function baixarJson(nomeArquivo, dados) {
+    const blob = new Blob([JSON.stringify(dados, null, 2)], { type: 'application/json' });
+    const link = document.createElement('a');
+    link.href = URL.createObjectURL(blob);
+    link.download = nomeArquivo;
+    document.body.append(link);
+    link.click();
+    link.remove();
+    setTimeout(() => URL.revokeObjectURL(link.href), 1000);
+  }
+
   return {
-    erroApi, gravando,
+    erroApi, gravando, baixarJson,
     today, formatDate, escapeHtml, plural, code, nextId, compressImage, animalPhoto, maskPhone, checkboxes, checkedValues, money,
     digits, isValidCpf, isValidCnpj, maskCpf, maskCnpj, maskCep
   };

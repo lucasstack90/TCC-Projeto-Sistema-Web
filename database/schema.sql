@@ -218,7 +218,7 @@ CREATE TABLE IF NOT EXISTS contribuintes (
 CREATE TABLE IF NOT EXISTS adotantes (
     id               INT UNSIGNED NOT NULL AUTO_INCREMENT,
     nome             VARCHAR(120) NOT NULL,
-    cpf              CHAR(11)     NOT NULL,           -- só os dígitos
+    cpf              CHAR(11)     NULL,               -- só os dígitos (NULL depois de anonimizado)
     nascimento       DATE         NULL,
     telefone         VARCHAR(20)  NULL,
     email            VARCHAR(160) NULL,
@@ -244,6 +244,8 @@ CREATE TABLE IF NOT EXISTS adotantes (
     atualizado_por   INT UNSIGNED NULL,
     excluido_em      DATETIME     NULL,
     excluido_por     INT UNSIGNED NULL,
+    anonimizado_em   DATETIME     NULL,               -- LGPD: dados pessoais apagados, fica só o histórico
+    anonimizado_por  INT UNSIGNED NULL,
     PRIMARY KEY (id),
     UNIQUE KEY uq_adotantes_cpf (cpf),
     CONSTRAINT fk_adotantes_criado     FOREIGN KEY (criado_por)     REFERENCES usuarios (id) ON DELETE SET NULL,
@@ -317,6 +319,8 @@ CREATE TABLE IF NOT EXISTS voluntarios (
     criado_por       INT UNSIGNED NULL,            -- NULL = veio do formulário público
     atualizado_em    TIMESTAMP    NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
     atualizado_por   INT UNSIGNED NULL,
+    anonimizado_em   DATETIME     NULL,            -- LGPD: dados pessoais apagados, fica só o histórico
+    anonimizado_por  INT UNSIGNED NULL,
     PRIMARY KEY (id),
     UNIQUE KEY uq_voluntarios_email (email),
     KEY idx_voluntarios_status (status),
@@ -575,6 +579,8 @@ CREATE TABLE IF NOT EXISTS relatorio_configuracao (
     representante_cargo VARCHAR(80) NULL,
     veterinario_nome VARCHAR(120) NULL,
     veterinario_registro VARCHAR(40) NULL,
+    encarregado_nome VARCHAR(120) NULL,           -- encarregado de dados (LGPD, art. 41)
+    encarregado_email VARCHAR(160) NULL,
     recurso_publico  TINYINT(1)   NOT NULL DEFAULT 0,
     instrumento      VARCHAR(200) NULL,
     concedente       VARCHAR(200) NULL,
@@ -603,11 +609,39 @@ CREATE TABLE IF NOT EXISTS relatorio_analises (
     CONSTRAINT fk_relatorio_analises_atualizado FOREIGN KEY (atualizado_por) REFERENCES usuarios (id) ON DELETE SET NULL
 ) ENGINE=InnoDB;
 
+-- Registro dos pedidos dos titulares atendidos (LGPD, art. 18): quem pediu a
+-- exportação ou a anonimização, de quem e quando. Não guarda dado pessoal:
+-- só o tipo e o número do cadastro.
+CREATE TABLE IF NOT EXISTS lgpd_solicitacoes (
+    id            INT UNSIGNED NOT NULL AUTO_INCREMENT,
+    acao          ENUM('exportacao', 'anonimizacao') NOT NULL,
+    titular_tipo  ENUM('adotante', 'voluntario') NOT NULL,
+    titular_id    INT UNSIGNED NOT NULL,
+    observacao    VARCHAR(300) NULL,
+    usuario_id    INT UNSIGNED NULL,
+    criado_em     TIMESTAMP    NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    PRIMARY KEY (id),
+    KEY idx_lgpd_titular (titular_tipo, titular_id),
+    CONSTRAINT fk_lgpd_usuario FOREIGN KEY (usuario_id) REFERENCES usuarios (id) ON DELETE SET NULL
+) ENGINE=InnoDB;
+
 -- ---------------------------------------------------------------------
 -- Atualização de bancos criados em versões anteriores (ficha do animal)
 -- ---------------------------------------------------------------------
 -- Pode rodar sempre: em banco novo não muda nada. Usa a sintaxe IF EXISTS /
 -- IF NOT EXISTS do MariaDB (o banco do XAMPP).
+-- LGPD: anonimização de adotantes e voluntários e o encarregado de dados.
+ALTER TABLE adotantes MODIFY cpf CHAR(11) NULL;
+ALTER TABLE adotantes
+    ADD COLUMN IF NOT EXISTS anonimizado_em  DATETIME     NULL AFTER excluido_por,
+    ADD COLUMN IF NOT EXISTS anonimizado_por INT UNSIGNED NULL AFTER anonimizado_em;
+ALTER TABLE voluntarios
+    ADD COLUMN IF NOT EXISTS anonimizado_em  DATETIME     NULL AFTER atualizado_por,
+    ADD COLUMN IF NOT EXISTS anonimizado_por INT UNSIGNED NULL AFTER anonimizado_em;
+ALTER TABLE relatorio_configuracao
+    ADD COLUMN IF NOT EXISTS encarregado_nome  VARCHAR(120) NULL AFTER veterinario_registro,
+    ADD COLUMN IF NOT EXISTS encarregado_email VARCHAR(160) NULL AFTER encarregado_nome;
+
 -- Tema da interface escolhido por cada usuário (NULL = segue o sistema operacional).
 ALTER TABLE usuarios
     ADD COLUMN IF NOT EXISTS tema ENUM('claro', 'escuro') NULL AFTER ativo;
@@ -981,5 +1015,5 @@ INSERT IGNORE INTO estoque_mov_lotes (id, movimentacao_id, lote, validade, quant
 (34, 47, 'RG-0925', '2027-02-15', 5);
 
 -- Configuração do relatório: valores de EXEMPLO (ajuste em "Configurar relatório").
-INSERT IGNORE INTO relatorio_configuracao (id, ong_nome, ong_cnpj, ong_endereco, ong_cidade, ong_telefone, ong_email, representante, representante_cargo, recurso_publico, instrumento, concedente, objeto, vigencia_inicio, vigencia_fim, meta_resgates, meta_adocoes, meta_vacinas, meta_atendimentos) VALUES
-(1, 'Associação de Proteção Animal (exemplo)', '00.000.000/0001-00', 'Rua XV de Novembro, 1000 — Centro', 'Guarapuava - PR', '(42) 3000-0000', 'contato@ong-exemplo.org.br', 'Renata Oliveira', 'Presidente', 1, 'Termo de Colaboração nº 000/2026 (exemplo)', 'Prefeitura Municipal de Guarapuava — Secretaria Municipal de Meio Ambiente', 'Resgate, tratamento veterinário e encaminhamento para adoção responsável de cães e gatos em situação de vulnerabilidade.', '2026-01-01', '2026-12-31', 2, 2, 4, 3);
+INSERT IGNORE INTO relatorio_configuracao (id, ong_nome, ong_cnpj, ong_endereco, ong_cidade, ong_telefone, ong_email, representante, representante_cargo, encarregado_nome, encarregado_email, recurso_publico, instrumento, concedente, objeto, vigencia_inicio, vigencia_fim, meta_resgates, meta_adocoes, meta_vacinas, meta_atendimentos) VALUES
+(1, 'Associação de Proteção Animal (exemplo)', '00.000.000/0001-00', 'Rua XV de Novembro, 1000 — Centro', 'Guarapuava - PR', '(42) 3000-0000', 'contato@ong-exemplo.org.br', 'Renata Oliveira', 'Presidente', 'Renata Oliveira', 'privacidade@ong-exemplo.org.br', 1, 'Termo de Colaboração nº 000/2026 (exemplo)', 'Prefeitura Municipal de Guarapuava — Secretaria Municipal de Meio Ambiente', 'Resgate, tratamento veterinário e encaminhamento para adoção responsável de cães e gatos em situação de vulnerabilidade.', '2026-01-01', '2026-12-31', 2, 2, 4, 3);

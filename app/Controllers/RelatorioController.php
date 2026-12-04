@@ -40,6 +40,9 @@ final class RelatorioController extends Controller
         if ($colunas['ong_email'] !== null && !filter_var($colunas['ong_email'], FILTER_VALIDATE_EMAIL)) {
             $erros['email'] = 'E-mail inválido.';
         }
+        if ($colunas['encarregado_email'] !== null && !filter_var($colunas['encarregado_email'], FILTER_VALIDATE_EMAIL)) {
+            $erros['dpoEmail'] = 'E-mail inválido.';
+        }
         foreach (['vigencia_inicio', 'vigencia_fim'] as $col) {
             if ($colunas[$col] !== null && !self::dataValida($colunas[$col])) {
                 $erros[$col] = 'Data inválida.';
@@ -82,5 +85,11 @@ final class RelatorioController extends Controller
     {
         $d = \DateTime::createFromFormat('Y-m-d', $data);
         return $d && $d->format('Y-m-d') === $data;
+    }
+
+    /** GET /api/privacidade (pública): contato da ONG e do encarregado de dados. */
+    public function privacidade(): void
+    {
+        $this->ok($this->relatorio->contatoPrivacidade());
     }
 }

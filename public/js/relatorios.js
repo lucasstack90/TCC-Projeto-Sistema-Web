@@ -718,7 +718,7 @@ const configModal = new bootstrap.Modal($('configModal'));
 const CONFIG_FIELDS = {
   cfName: ['org', 'name'], cfCnpj: ['org', 'cnpj'], cfAddress: ['org', 'address'], cfCity: ['org', 'city'],
   cfPhone: ['org', 'phone'], cfEmail: ['org', 'email'], cfRep: ['org', 'legalRep'], cfRole: ['org', 'legalRole'],
-  cfVet: ['org', 'vetName'], cfVetReg: ['org', 'vetRegistry'],
+  cfVet: ['org', 'vetName'], cfVetReg: ['org', 'vetRegistry'], cfDpoName: ['org', 'dpoName'], cfDpoEmail: ['org', 'dpoEmail'],
   cfInstrument: ['partnership', 'instrument'], cfGrantor: ['partnership', 'grantor'], cfObject: ['partnership', 'object'],
   cfStart: ['partnership', 'start'], cfEnd: ['partnership', 'end'],
   gRescues: ['goals', 'rescues'], gAdoptions: ['goals', 'adoptions'], gVaccines: ['goals', 'vaccines'], gHealth: ['goals', 'healthCare']

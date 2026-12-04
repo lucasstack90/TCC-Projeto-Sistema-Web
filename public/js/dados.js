@@ -188,7 +188,7 @@ const PawData = (() => {
   // Os valores ficam no banco (tabelas relatorio_configuracao e relatorio_analises);
   // este é só o formato, usado enquanto nada foi configurado.
   const REPORT_DEFAULT = {
-    org: { name: '', cnpj: '', address: '', city: '', phone: '', email: '', legalRep: '', legalRole: '', vetName: '', vetRegistry: '' },
+    org: { name: '', cnpj: '', address: '', city: '', phone: '', email: '', legalRep: '', legalRole: '', vetName: '', vetRegistry: '', dpoName: '', dpoEmail: '' },
     partnership: { publicFunding: false, instrument: '', grantor: '', object: '', start: '', end: '' },
     // Metas MENSAIS: o relatório calcula a meta proporcional ao período escolhido.
     goals: { rescues: 0, adoptions: 0, vaccines: 0, healthCare: 0 },

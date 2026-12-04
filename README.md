@@ -40,8 +40,7 @@ No front-end, cada CSS/JS continua com a mesma função de antes; a novidade é 
 
 ## Executar
 
-### Protótipo só do front-end (sem banco)
-As telas ainda guardam os dados no `localStorage`, mas agora **todas exigem login**, e o login depende do back-end. Por isso, para usar o sistema, rode-o no XAMPP (abaixo); o Live Server sozinho só mostra a tela de login.
+Todos os dados ficam no MySQL e todas as telas exigem login, então o sistema roda no XAMPP (abaixo); o Live Server sozinho só mostra a tela de login.
 
 ### Sistema completo (com back-end, no XAMPP)
 1. Instale o **XAMPP** e ligue **Apache** e **MySQL** no painel.
@@ -65,10 +64,21 @@ As telas ainda guardam os dados no `localStorage`, mas agora **todas exigem logi
 Teste rápido do back-end: abra `.../public/api/ping` — deve responder `{"ok":true,...}`.
 É preciso internet para Bootstrap, Chart.js, fontes e fotos de exemplo.
 
-## Como os dados funcionam no protótipo
+## Como os dados funcionam
 
-- Animais, adotantes, processos de adoção, resgates, voluntários, doações e despesas ficam no `localStorage` do navegador (`js/dados.js`). Todas as páginas leem a mesma fonte.
-- Para voltar aos dados de exemplo: no console do navegador, rode `PawData.resetAll()` e recarregue a página.
+- Tudo fica no **MySQL**, inclusive o tema escolhido por cada usuário. O navegador não guarda nada (nem `localStorage`, nem `sessionStorage`): só o cookie da sessão, `HttpOnly`.
+- As páginas carregam os dados pela API (`js/api.js`, `js/dados.js`) e gravam por ela; as regras são conferidas no servidor.
+- Para voltar aos dados de exemplo: apague o banco `pawsafe` e importe de novo `database/schema.sql`.
+
+## Privacidade (LGPD)
+
+- **Política de privacidade** pública em `Pages/privacidade.html` (link no login, no formulário de voluntário e nos consentimentos): finalidade de cada dado, base legal, quem acessa, onde fica, **prazos de guarda** e como exercer os direitos. O nome da ONG e o contato do **encarregado de dados** vêm do banco e são editados em Relatórios → Configurar relatório.
+- **Direitos do titular** (só administrador, permissão `titulares.gerenciar`), na ficha do adotante e do voluntário:
+  - **Exportar dados:** baixa um arquivo JSON com tudo o que o sistema guarda da pessoa.
+  - **Anonimizar:** apaga nome, CPF, contatos, endereço, anotações e documentos (o arquivo também). Os processos de adoção e os resgates ficam no histórico como “Titular anonimizado” / “Voluntário anonimizado”. Não é permitido com processo de adoção em andamento.
+  - A **correção** é feita no próprio formulário de cadastro.
+- Excluir um adotante sem processos também apaga os dados pessoais (não fica nada guardado “escondido”).
+- Cada exportação e anonimização fica registrada (quem fez, quando, observação) em Cadastros → Privacidade (LGPD).
 
 ## Nova página do sistema
 
@@ -106,7 +116,7 @@ Para manter o padrão nas páginas de `Pages/`:
 - **Formulário de inscrição** (`voluntario-cadastro.html`, aberto pelo “Link de voluntariado” do menu): nome completo, e-mail, telefone, habilidades, experiências e disponibilidade (dias e turnos), com consentimento LGPD. Quem se inscreve entra como **Interessado**.
 - **Equipe** (`voluntarios.html`): abas Equipe e Interessados, busca, filtro por habilidade e por dia disponível. Interessado → **Aprovar** (Ativo) ou **Arquivar**; Ativo ↔ Inativo.
 - Resgates escolhem o responsável entre os voluntários ativos. Quem é responsável por algum resgate não pode ser excluído, só inativado.
-- No protótipo o formulário grava no mesmo `localStorage`, então só funciona no mesmo navegador. No back-end ele vira uma rota pública que grava no banco; ali o resgate deve guardar o **id** do voluntário, e não o nome.
+- O formulário público grava direto no banco (`POST /api/voluntarios/inscricao`, sem login), com proteção contra robôs e limite de envios por IP. O resgate guarda o **id** do voluntário.
 
 ## Módulo de Doações / Financeiro
 

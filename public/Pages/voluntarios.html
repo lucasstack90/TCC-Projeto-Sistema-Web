@@ -109,8 +109,18 @@
 
       <label class="consent mt-3" id="consentRow">
         <input id="vConsent" type="checkbox">
-        <span>O voluntário autorizou o armazenamento destes dados (LGPD). *</span>
+        <span>O voluntário autorizou o armazenamento destes dados e foi informado da <a href="privacidade.html" target="_blank" rel="noopener">política de privacidade</a> (LGPD). *</span>
       </label>
+      <!-- Direitos do titular (LGPD): só a coordenação e só para quem já está cadastrado. -->
+      <div id="volunteerPrivacy" class="lgpd-box d-none" data-requer="titulares.gerenciar">
+        <div class="section-title mt-4">PEDIDO DO TITULAR (LGPD)</div>
+        <p class="text-secondary small mb-2">Use quando a própria pessoa pedir. A correção é feita nos campos acima. Anonimizar apaga nome, contatos, disponibilidade e anotações; os resgates que ela atendeu ficam no histórico como “Voluntário anonimizado”.</p>
+        <div class="d-flex flex-wrap gap-2">
+          <button type="button" id="exportVolunteer" class="btn btn-outline-green btn-sm"><i class="bi bi-download me-1"></i>Exportar dados</button>
+          <button type="button" id="anonymizeVolunteer" class="btn btn-outline-danger btn-sm"><i class="bi bi-person-x me-1"></i>Anonimizar</button>
+        </div>
+      </div>
+      <p id="anonymizedNote" class="alert-soft mt-3 mb-0 d-none"><i class="bi bi-shield-check me-1"></i>Cadastro anonimizado a pedido do titular (LGPD). Fica só para o histórico dos resgates.</p>
       <div id="formError" class="alert-soft warning mt-3 d-none" role="alert"></div>
     </div>
     <div class="modal-footer">
