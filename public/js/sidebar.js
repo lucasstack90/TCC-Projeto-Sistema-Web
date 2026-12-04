@@ -73,6 +73,7 @@ PawMenu.pronto = (typeof PawAuth !== 'undefined' ? PawAuth.pronto : Promise.reso
       <div class="sidebar-bottom">
         <div class="sidebar-label">Geral</div>
         <button class="theme-toggle" type="button" data-theme-toggle aria-label="Alternar tema claro/escuro" aria-pressed="false"><i class="bi bi-moon-stars icon-lua" aria-hidden="true"></i><i class="bi bi-sun icon-sol" aria-hidden="true"></i><span class="theme-label">Tema escuro</span></button>
+        ${temAuth ? '<button class="nav-link password-link" type="button" id="passwordButton"><i class="bi bi-key"></i><span>Alterar senha</span></button>' : ''}
         <button class="nav-link logout-link" type="button" id="logoutButton"><i class="bi bi-box-arrow-left"></i><span>Sair</span></button>
       </div>
       ${linkVoluntariado ? `<div class="sidebar-promo">
@@ -199,6 +200,80 @@ PawMenu.pronto = (typeof PawAuth !== 'undefined' ? PawAuth.pronto : Promise.reso
     if (temAuth) PawAuth.sair();
     else window.location.href = `${base}Pg_Login.html`;
   });
+
+  // Alterar a própria senha (PUT /api/auth/senha). Janela nativa <dialog>: funciona
+  // em todas as páginas, inclusive nas que não carregam o JavaScript do Bootstrap.
+  const passwordButton = document.getElementById('passwordButton');
+  if (passwordButton) passwordButton.addEventListener('click', () => {
+    if (window.innerWidth <= 900) setMenu(false);
+    abrirTrocaDeSenha();
+  });
+
+  function abrirTrocaDeSenha() {
+    let dlg = document.getElementById('passwordDialog');
+    if (!dlg) {
+      document.body.insertAdjacentHTML('beforeend', `
+        <dialog class="password-dialog" id="passwordDialog" aria-labelledby="passwordDialogTitle">
+          <form id="passwordForm" novalidate>
+            <div class="password-dialog-head">
+              <div><h2 id="passwordDialogTitle">Alterar minha senha</h2><p>Os outros computadores conectados com a sua conta serão desconectados.</p></div>
+              <button type="button" class="btn-close" data-close-password aria-label="Fechar"></button>
+            </div>
+            <label class="form-label" for="pwCurrent">Senha atual</label>
+            <input class="form-control mb-3" id="pwCurrent" type="password" autocomplete="current-password" required>
+            <label class="form-label" for="pwNew">Senha nova</label>
+            <input class="form-control" id="pwNew" type="password" autocomplete="new-password" required minlength="8" maxlength="72">
+            <small class="password-hint">Pelo menos 8 caracteres. Misture letras, números e símbolos.</small>
+            <label class="form-label mt-3" for="pwConfirm">Repita a senha nova</label>
+            <input class="form-control" id="pwConfirm" type="password" autocomplete="new-password" required minlength="8" maxlength="72">
+            <label class="password-show"><input type="checkbox" id="pwShow"> Mostrar senhas</label>
+            <div class="alert-soft warning mt-3 mb-0 d-none" id="pwError" role="alert"></div>
+            <div class="alert-soft mt-3 mb-0 d-none" id="pwOk" role="status"></div>
+            <div class="password-dialog-foot">
+              <button type="button" class="btn btn-outline-green" data-close-password>Cancelar</button>
+              <button type="submit" class="btn btn-green" id="pwSubmit"><i class="bi bi-check2 me-1"></i>Salvar senha</button>
+            </div>
+          </form>
+        </dialog>`);
+      dlg = document.getElementById('passwordDialog');
+      const campos = ['pwCurrent', 'pwNew', 'pwConfirm'].map(id => document.getElementById(id));
+      const erro = (texto) => {
+        const el = document.getElementById('pwError');
+        el.textContent = texto;
+        el.classList.toggle('d-none', !texto);
+      };
+      dlg.querySelectorAll('[data-close-password]').forEach(b => b.addEventListener('click', () => dlg.close()));
+      document.getElementById('pwShow').addEventListener('change', (e) => campos.forEach(c => { c.type = e.target.checked ? 'text' : 'password'; }));
+      campos.forEach(c => c.addEventListener('input', () => erro('')));
+      document.getElementById('passwordForm').addEventListener('submit', async (e) => {
+        e.preventDefault();
+        const [atual, nova, repetida] = campos.map(c => c.value);
+        if (!atual) return erro('Digite a senha atual.');
+        if (nova.length < 8) return erro('A senha nova precisa ter pelo menos 8 caracteres.');
+        if (nova !== repetida) return erro('As duas senhas novas não são iguais.');
+        const botao = document.getElementById('pwSubmit');
+        botao.disabled = true;
+        try {
+          const r = await Api.put('/auth/senha', { atual, nova });
+          campos.forEach(c => { c.value = ''; });
+          const ok = document.getElementById('pwOk');
+          ok.textContent = r.mensagem;
+          ok.classList.remove('d-none');
+          setTimeout(() => dlg.close(), 2500);
+        } catch (err) {
+          erro(err.status === undefined ? 'Não foi possível falar com o servidor.' : err.message);
+        } finally {
+          botao.disabled = false;
+        }
+      });
+    }
+    document.getElementById('passwordForm').reset();
+    ['pwCurrent', 'pwNew', 'pwConfirm'].forEach(id => { document.getElementById(id).type = 'password'; });
+    document.getElementById('pwError').classList.add('d-none');
+    document.getElementById('pwOk').classList.add('d-none');
+    dlg.showModal();
+    document.getElementById('pwCurrent').focus();
+  }
 
   // Quando o servidor confirma a sessão (nome ou perfil podem ter mudado), atualiza o rodapé.
   document.addEventListener('pawsafe:sessao', (e) => {

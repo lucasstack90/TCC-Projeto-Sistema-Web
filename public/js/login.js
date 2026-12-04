@@ -30,10 +30,10 @@
     password.focus();
   });
 
-  document.getElementById('helpLink').addEventListener('click', (event) => {
-    event.preventDefault();
-    showMessage('info', 'Para recuperar o acesso, entre em contato com o administrador do PAWSAFE.');
-  });
+  // Voltando da tela "Criar senha nova" ou de uma sessão encerrada pela troca de senha.
+  if (new URLSearchParams(window.location.search).get('senha') === 'alterada') {
+    showMessage('success', 'Senha alterada. Entre com a senha nova.');
+  }
 
   [email, password].forEach(field => field.addEventListener('input', () => {
     setInvalid(field, false);

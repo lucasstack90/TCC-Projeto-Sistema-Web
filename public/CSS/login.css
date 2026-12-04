@@ -110,3 +110,10 @@
    A borda vermelha e a mensagem abaixo já indicam o erro. */
 .input-wrap .form-control.is-invalid { background-image: none; padding-right: 12px; }
 .password-wrap .form-control.is-invalid { padding-right: 46px; }
+
+/* Esqueci minha senha / Criar senha nova */
+.login-back { margin: 16px 0 0; font-size: 12px; text-align: center; }
+.login-back a { color: var(--primary); font-weight: 600; }
+.login-back a:hover { text-decoration: underline; }
+.login-card .form-text { color: var(--muted-foreground); font-size: 11.5px; }
+.login-alert.alert-danger { color: var(--destructive); background: var(--fundo-f8e8dc); }

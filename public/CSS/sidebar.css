@@ -410,3 +410,22 @@
   .app-search kbd { display: none; }
   .app-user-text { display: none; }
 }
+
+/* ---------- Janela "Alterar minha senha" (<dialog>, montada pelo sidebar.js) ---------- */
+.password-dialog {
+  width: min(440px, calc(100vw - 32px));
+  padding: 22px 24px;
+  color: var(--foreground);
+  background: var(--card);
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  box-shadow: 0 24px 60px rgba(0, 0, 0, .25);
+}
+.password-dialog::backdrop { background: rgba(15, 25, 20, .45); }
+.password-dialog-head { display: flex; align-items: flex-start; justify-content: space-between; gap: 12px; margin-bottom: 18px; }
+.password-dialog-head h2 { margin: 0; font-size: 18px; font-weight: 700; letter-spacing: -.3px; }
+.password-dialog-head p { margin: 4px 0 0; color: var(--muted-foreground); font-size: 12px; }
+.password-hint { display: block; margin-top: 4px; color: var(--muted-foreground); font-size: 11.5px; }
+.password-show { display: inline-flex; align-items: center; gap: 8px; margin-top: 12px; color: var(--muted-foreground); font-size: 12px; cursor: pointer; }
+.password-show input { accent-color: var(--primary); }
+.password-dialog-foot { display: flex; justify-content: flex-end; gap: 8px; margin-top: 20px; }

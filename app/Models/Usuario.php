@@ -154,6 +154,21 @@ final class Usuario extends Model
         return (int) $stmt->fetchColumn();
     }
 
+    /**
+     * Grava a senha nova e aumenta a "versão" da senha: as sessões abertas com a
+     * senha antiga (em outro computador, por exemplo) deixam de valer.
+     * Devolve a versão nova, para manter a sessão de quem trocou.
+     */
+    public function trocarSenha(int $id, string $senha): int
+    {
+        $this->db()->prepare(
+            'UPDATE usuarios SET senha_hash = :h, senha_versao = senha_versao + 1 WHERE id = :id'
+        )->execute([':h' => self::hash($senha), ':id' => $id]);
+        $stmt = $this->db()->prepare('SELECT senha_versao FROM usuarios WHERE id = :id');
+        $stmt->execute([':id' => $id]);
+        return (int) $stmt->fetchColumn();
+    }
+
     /** Guarda o tema preferido (claro/escuro) do usuário. */
     public function salvarTema(int $id, ?string $tema): void
     {

@@ -83,10 +83,16 @@ final class UsuarioController extends Controller
             'perfil' => $dados['perfil'],
             'ativo'  => $ativo ? 1 : 0,
         ];
-        if (!empty($dados['senha'])) {
-            $alteracoes['senha_hash'] = Usuario::hash((string) $dados['senha']);
-        }
         $this->usuarios->atualizar($id, $alteracoes);
+        // Senha nova definida pelo administrador: derruba as sessões abertas com a
+        // antiga e invalida links de "Esqueci minha senha" ainda não usados.
+        if (!empty($dados['senha'])) {
+            $versao = $this->usuarios->trocarSenha($id, (string) $dados['senha']);
+            (new \Models\RedefinicaoSenha())->invalidar($id);
+            if ($eu) {
+                \Core\Session::renovar($versao);
+            }
+        }
         $this->ok($this->usuarios->paraApi($this->usuarios->encontrar($id)));
     }
 

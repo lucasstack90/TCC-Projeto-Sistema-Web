@@ -6,6 +6,9 @@ storage/uploads/animais/*
 # documentos de adotantes: dados pessoais (LGPD), nunca vão para o GitHub
 storage/uploads/adotantes/*
 !storage/uploads/adotantes/.gitkeep
+# e-mails gravados para teste (modo dev sem SMTP): têm links de redefinição de senha
+storage/emails/*
+!storage/emails/.gitkeep
 
 # Configuração local com senha real (opcional): se um dia você criar um
 # config.local.php com a senha do banco, ele não deve ir para o repositório.

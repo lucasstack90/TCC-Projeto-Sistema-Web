@@ -72,6 +72,23 @@ final class Session
             'email'  => $usuario['email'],
             'perfil' => $usuario['perfil'],
         ];
+        // Versão da senha no momento do login (ver Autenticar): fica fora de
+        // $_SESSION['usuario'], que é devolvido para a interface.
+        if (array_key_exists('senha_versao', $usuario)) {
+            $_SESSION['senha_versao'] = (int) $usuario['senha_versao'];
+        }
+    }
+
+    public static function senhaVersao(): int
+    {
+        return (int) ($_SESSION['senha_versao'] ?? 0);
+    }
+
+    /** Depois de trocar a própria senha: novo id de sessão e a versão nova. */
+    public static function renovar(int $senhaVersao): void
+    {
+        session_regenerate_id(true);
+        $_SESSION['senha_versao'] = $senhaVersao;
     }
 
     public static function usuario(): ?array

@@ -219,6 +219,26 @@ movimentação de estoque registra o nome do usuário logado que a fez.
 > Todos os módulos gravam pela API: o bloqueio vale no servidor (rotas com
 > `ExigirPermissao`); a interface só esconde o que o perfil não usa.
 
+## Senha: esqueci e troca
+
+`app/Controllers/SenhaController.php`, `app/Models/RedefinicaoSenha.php` e o envio
+por SMTP em `app/Core/Email.php` (sem biblioteca; configuração no bloco `email`).
+
+| Rota | O que faz |
+|---|---|
+| `POST /api/auth/esqueci` (pública) | `{ email }` → envia o link; resposta sempre igual |
+| `POST /api/auth/redefinir/validar` (pública) | `{ token }` → o link ainda vale? (410 se não) |
+| `POST /api/auth/redefinir` (pública) | `{ token, senha }` → grava a senha nova |
+| `PUT /api/auth/senha` (logado) | `{ atual, nova }` → troca a própria senha |
+
+- O banco guarda só o sha256 do código do link (`senha_redefinicoes`). O link
+  usa `#token=...`, que o navegador não envia ao servidor nem grava em logs; a
+  página tira o código da barra de endereço ao abrir.
+- `usuarios.senha_versao` aumenta a cada troca; o middleware `Autenticar`
+  compara com a versão da sessão e encerra as sessões antigas. O administrador
+  definir uma senha nova em Cadastros → Usuários tem o mesmo efeito.
+- Em produção o link usa `app.url` do config (não confia no cabeçalho Host).
+
 ## Direitos do titular (LGPD)
 
 Atendidos pela coordenação (permissão `titulares.gerenciar`, só administrador),

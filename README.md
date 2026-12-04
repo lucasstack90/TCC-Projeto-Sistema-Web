@@ -70,6 +70,18 @@ Teste rápido do back-end: abra `.../public/api/ping` — deve responder `{"ok":
 - As páginas carregam os dados pela API (`js/api.js`, `js/dados.js`) e gravam por ela; as regras são conferidas no servidor.
 - Para voltar aos dados de exemplo: apague o banco `pawsafe` e importe de novo `database/schema.sql`.
 
+## Senha: esqueci e troca
+
+- **Esqueci minha senha** (link na tela de login): a pessoa informa o e-mail e recebe um link para criar uma senha nova. O link vale **1 hora**, **uma única vez**, e pedir outro anula o anterior. A resposta da tela é sempre a mesma, exista a conta ou não.
+- **Alterar senha** (menu lateral → Geral): pede a senha atual e a nova.
+- Trocar ou redefinir a senha **desconecta os outros computadores** logados naquela conta e envia um **aviso por e-mail** ao dono da conta.
+- Limites: 5 pedidos de link por computador a cada 15 minutos e 3 links por conta por hora.
+
+### Configurar o envio de e-mail
+1. Copie `config/config.local.exemplo.php` para `config/config.local.php` (esse arquivo não vai para o GitHub).
+2. Preencha `app.url` (endereço do sistema, vai no link) e o bloco `email`. Com Gmail: `smtp.gmail.com`, porta `587`, segurança `tls`, o endereço Gmail como usuário e uma **senha de app** (Conta Google → Segurança → Verificação em duas etapas → Senhas de app).
+3. Sem SMTP configurado, em modo `dev` nada é enviado: cada mensagem é gravada em `storage/emails/` para teste (abra o `.eml` para pegar o link). Em `prod` o SMTP e o `app.url` são obrigatórios.
+
 ## Privacidade (LGPD)
 
 - **Política de privacidade** pública em `Pages/privacidade.html` (link no login, no formulário de voluntário e nos consentimentos): finalidade de cada dado, base legal, quem acessa, onde fica, **prazos de guarda** e como exercer os direitos. O nome da ONG e o contato do **encarregado de dados** vêm do banco e são editados em Relatórios → Configurar relatório.

@@ -39,6 +39,8 @@ CREATE TABLE IF NOT EXISTS usuarios (
     -- Perfis e o que cada um pode fazer: app/Core/Permissoes.php
     perfil       ENUM('administrador', 'financeiro', 'equipe', 'veterinario', 'voluntario') NOT NULL DEFAULT 'voluntario',
     ativo        TINYINT(1)    NOT NULL DEFAULT 1,
+    -- Aumenta a cada troca de senha: sessões abertas com a senha antiga caem.
+    senha_versao INT UNSIGNED  NOT NULL DEFAULT 0,
     criado_em    TIMESTAMP     NOT NULL DEFAULT CURRENT_TIMESTAMP,
     atualizado_em TIMESTAMP    NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
     PRIMARY KEY (id),
@@ -285,6 +287,22 @@ CREATE TABLE IF NOT EXISTS tentativas_login (
     inicio     DATETIME          NOT NULL,              -- primeiro erro da janela atual
     PRIMARY KEY (chave),
     KEY idx_tentativas_inicio (inicio)
+) ENGINE=InnoDB;
+
+-- "Esqueci minha senha": cada link enviado por e-mail. Guarda só o hash
+-- (sha256) do código do link, nunca o código: quem ler o banco não consegue
+-- usar o link. Vale uma vez e por pouco tempo (config.php, "senha").
+CREATE TABLE IF NOT EXISTS senha_redefinicoes (
+    id          INT UNSIGNED NOT NULL AUTO_INCREMENT,
+    usuario_id  INT UNSIGNED NOT NULL,
+    token_hash  CHAR(64)     NOT NULL,
+    expira_em   DATETIME     NOT NULL,
+    usado_em    DATETIME     NULL,
+    criado_em   TIMESTAMP    NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    PRIMARY KEY (id),
+    UNIQUE KEY uq_senha_token (token_hash),
+    KEY idx_senha_usuario (usuario_id, criado_em),
+    CONSTRAINT fk_senha_usuario FOREIGN KEY (usuario_id) REFERENCES usuarios (id) ON DELETE CASCADE
 ) ENGINE=InnoDB;
 
 -- =====================================================================
@@ -630,6 +648,10 @@ CREATE TABLE IF NOT EXISTS lgpd_solicitacoes (
 -- ---------------------------------------------------------------------
 -- Pode rodar sempre: em banco novo não muda nada. Usa a sintaxe IF EXISTS /
 -- IF NOT EXISTS do MariaDB (o banco do XAMPP).
+-- Troca de senha derruba as sessões abertas com a senha antiga.
+ALTER TABLE usuarios
+    ADD COLUMN IF NOT EXISTS senha_versao INT UNSIGNED NOT NULL DEFAULT 0 AFTER ativo;
+
 -- LGPD: anonimização de adotantes e voluntários e o encarregado de dados.
 ALTER TABLE adotantes MODIFY cpf CHAR(11) NULL;
 ALTER TABLE adotantes

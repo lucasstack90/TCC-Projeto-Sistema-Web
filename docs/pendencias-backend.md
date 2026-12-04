@@ -75,6 +75,8 @@ Precisam ser repetidas no servidor, senão qualquer pessoa contorna pelo console
 - [x] Limite de tentativas de login: 5 senhas erradas em 15 minutos bloqueiam aquele
       e-mail naquele IP por 15 minutos (`Models\TentativaLogin`, tabela `tentativas_login`).
 - [x] Cookie de sessão com `secure` automático quando o site é aberto por HTTPS.
+- [x] "Esqueci minha senha" por e-mail (link de uso único, 1 hora) e troca da
+      própria senha; trocar a senha encerra as outras sessões.
 - [x] Nada fica no navegador: todos os módulos gravam no MySQL (sem `localStorage`).
 - [x] Política de privacidade pública (`Pages/privacidade.html`) com finalidade, base
       legal, prazos de guarda e contato do encarregado; aviso no formulário público.

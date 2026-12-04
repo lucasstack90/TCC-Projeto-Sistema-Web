@@ -28,6 +28,7 @@ use Controllers\EstoqueController;
 use Controllers\MetaController;
 use Controllers\RelatorioController;
 use Controllers\ResgateController;
+use Controllers\SenhaController;
 use Controllers\TitularController;
 use Controllers\UsuarioController;
 use Controllers\VeterinarioController;
@@ -48,6 +49,10 @@ return function (Router $r): void {
     $r->get('/api/ping', [MetaController::class, 'ping']);
     $r->get('/api/csrf', [MetaController::class, 'csrf']);
     $r->post('/api/auth/login', [AuthController::class, 'login'], [VerificarCsrf::class]);
+    // Esqueci minha senha: link de uso único enviado ao e-mail da conta.
+    $r->post('/api/auth/esqueci', [SenhaController::class, 'esqueci'], [VerificarCsrf::class]);
+    $r->post('/api/auth/redefinir/validar', [SenhaController::class, 'validar'], [VerificarCsrf::class]);
+    $r->post('/api/auth/redefinir', [SenhaController::class, 'redefinir'], [VerificarCsrf::class]);
     // Formulário público de inscrição de voluntários (Pages/voluntario-cadastro.html).
     $r->post('/api/voluntarios/inscricao', [VoluntarioController::class, 'inscricao'], [VerificarCsrf::class]);
     // Política de privacidade (Pages/privacidade.html): contato da ONG e do encarregado de dados.
@@ -58,6 +63,7 @@ return function (Router $r): void {
         $r->get('/api/auth/eu', [AuthController::class, 'eu']);
         $r->post('/api/auth/logout', [AuthController::class, 'logout'], [VerificarCsrf::class]);
         $r->put('/api/auth/tema', [AuthController::class, 'tema'], [VerificarCsrf::class]);
+        $r->put('/api/auth/senha', [SenhaController::class, 'trocar'], [VerificarCsrf::class]);
 
         // Animais: a lista também alimenta o painel, as doações (despesa ligada ao animal)
         // e o relatório; administrador e equipe cadastram/editam/excluem.
