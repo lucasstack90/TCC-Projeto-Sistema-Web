@@ -639,3 +639,23 @@ html.perfil-voluntario .so-perfil-voluntario { display: inline; }
 
 /* Logo: pata desenhada em SVG, herda a cor do .brand-mark */
 .brand-mark .paw-icon { display: block; width: 1.15em; height: 1.15em; }
+
+/* ===== Carregamento das páginas internas =====
+   Os dados vêm do servidor (MySQL): a tela fica oculta até a sessão ser
+   confirmada e os dados chegarem (js/auth.js e js/dados.js). */
+html.pawsafe-carregando body { visibility: hidden; }
+
+.pawsafe-falha {
+  position: fixed; inset: 24px 24px auto; z-index: 2000;
+  display: flex; gap: 14px; align-items: flex-start;
+  max-width: 560px; margin: 0 auto; padding: 18px 20px;
+  color: var(--foreground); background: var(--card);
+  border: 1px solid var(--border); border-radius: 16px;
+  box-shadow: 0 12px 32px hsl(150 30% 10% / .18);
+  visibility: visible;
+}
+.pawsafe-falha > i { font-size: 1.6rem; color: var(--destructive, #c0392b); }
+.pawsafe-falha p { margin: 4px 0 10px; color: var(--muted-foreground); }
+
+/* Campo-isca do formulário público (contra robôs): fora da tela, mas presente no HTML. */
+.campo-isca { position: absolute; left: -10000px; width: 1px; height: 1px; overflow: hidden; }

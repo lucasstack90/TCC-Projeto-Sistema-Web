@@ -1,10 +1,11 @@
 /* PAWSAFE — tema claro/escuro.
-   - A classe "dark" no <html> é aplicada já no <head> (script inline), para não piscar.
-   - Este arquivo cuida do botão, salva a escolha no localStorage e
-     atualiza os gráficos (Chart.js) quando o tema muda.
+   - O script inline do <head> aplica o tema do sistema operacional antes de desenhar.
+   - A escolha de cada usuário fica no MySQL (usuarios.tema): js/auth.js aplica
+     o tema dele assim que o servidor confirma a sessão, e o botão grava a nova
+     escolha pela API (PUT /api/auth/tema). Nada fica salvo no navegador.
+   - Este arquivo cuida do botão e atualiza os gráficos (Chart.js) quando o tema muda.
    Carregar antes dos scripts das páginas (dashboard.js, doacoes.js, relatorios.js). */
 (() => {
-  const CHAVE = 'tema';
   const raiz = document.documentElement;
   const meta = document.querySelector('meta[name="theme-color"]');
 
@@ -21,8 +22,17 @@
 
   const escuro = () => raiz.classList.contains('dark');
 
-  const salvar = (valor) => { try { localStorage.setItem(CHAVE, valor); } catch (e) { /* sem storage: só não lembra */ } };
-  const lerSalvo = () => { try { return localStorage.getItem(CHAVE); } catch (e) { return null; } };
+  // Escolha feita nesta página (antes da resposta do servidor, ou na tela de login).
+  let escolhaAgora = null;
+  const temEscolha = () => Boolean(escolhaAgora || (typeof PawAuth !== 'undefined' && PawAuth.tema()));
+
+  // Logado: guarda no cadastro do usuário. Na tela de login vale só até sair dela.
+  function salvar(valor) {
+    escolhaAgora = valor;
+    if (typeof PawAuth === 'undefined' || !PawAuth.usuario() || typeof Api === 'undefined') return;
+    PawAuth.definirTema(valor);
+    Api.put('/auth/tema', { tema: valor }).catch(() => { /* sem servidor: vale só nesta página */ });
+  }
 
   function atualizarBotoes() {
     document.querySelectorAll('[data-theme-toggle]').forEach(btn => {
@@ -69,9 +79,9 @@
     if (e.target.closest('[data-theme-toggle]')) aplicar(!escuro());
   });
 
-  // Sem preferência salva, acompanha o sistema operacional.
+  // Sem preferência escolhida, acompanha o sistema operacional.
   const media = window.matchMedia('(prefers-color-scheme: dark)');
-  media.addEventListener?.('change', (e) => { if (!lerSalvo()) aplicar(e.matches, false); });
+  media.addEventListener?.('change', (e) => { if (!temEscolha()) aplicar(e.matches, false); });
 
   // Páginas sem barra lateral (login, cadastro público) ganham um botão flutuante.
   document.addEventListener('DOMContentLoaded', () => {

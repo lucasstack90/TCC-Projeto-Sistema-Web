@@ -1,6 +1,10 @@
 /* PAWSAFE — navegação lateral compartilhada por todas as páginas internas.
-   Uso: <div id="sidebarMount"></div> + botão mobile com id="menuToggle". */
-(() => {
+   Uso: <div id="sidebarMount"></div> + botão mobile com id="menuToggle".
+   O menu é montado depois que o servidor confirma a sessão (PawAuth.pronto) e
+   envia os números dos contadores (PawData.carregar). PawMenu.pronto avisa a
+   página (PawData.iniciar) quando o menu já está na tela. */
+const PawMenu = { pronto: Promise.resolve() };
+PawMenu.pronto = (typeof PawAuth !== 'undefined' ? PawAuth.pronto : Promise.resolve()).then(async () => {
   const mount = document.getElementById('sidebarMount');
   if (!mount) return;
 
@@ -11,13 +15,22 @@
   const activeModule = currentPage === 'index' ? 'dashboard' : currentPage;
 
   // Contadores do menu (js/dados.js precisa ser carregado antes deste arquivo).
+  // Só busca no servidor o que o perfil pode ver.
   const hasData = typeof PawData !== 'undefined';
+  const ver = (pagina) => typeof PawAuth === 'undefined' || PawAuth.podePagina(pagina);
+  if (hasData) {
+    const precisa = [
+      ver('animais') && 'animals', ver('resgates') && 'rescues', ver('voluntarios') && 'volunteerSummary', // só os números, sem dados pessoais
+      ver('estoque') && 'stockItems', ver('estoque') && 'stockMoves'
+    ].filter(Boolean);
+    try { await PawData.carregar(precisa); } catch (e) { /* sem os números: o menu aparece mesmo assim */ }
+  }
   const animalCount = hasData ? PawData.loadAnimals().length : '';
   const openRescues = hasData ? PawData.loadRescues().filter(r => PawData.OPEN_RESCUE_STAGES.includes(r.stage)).length : 0;
   // Itens em falta ou abaixo do estoque mínimo
   const stockToRestock = hasData && PawData.stockAlerts
     ? PawData.stockAlerts(PawData.loadStockItems(), PawData.loadStockMoves()).restock.length : 0;
-  const pendingVolunteers = hasData ? PawData.loadVolunteers().filter(v => v.status === 'Interessado').length : 0;
+  const pendingVolunteers = hasData ? PawData.loadVolunteerSummary().pending : 0;
 
   const items = [
     { id: 'dashboard', label: 'Dashboard', icon: 'bi-grid-1x2-fill', href: home },
@@ -200,4 +213,4 @@
   function escapeHtmlSidebar(texto) {
     return String(texto ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]);
   }
-})();
+});

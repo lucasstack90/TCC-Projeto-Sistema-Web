@@ -5,10 +5,10 @@
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <meta name="theme-color" content="#244438">
   <script>
-    /* Aplica o tema salvo antes de desenhar a página (evita piscar o tema claro). */
+    /* Tema do sistema operacional antes de desenhar a página (evita piscar).
+       Nada é lido do navegador: a escolha do usuário fica no servidor. */
     try {
-      const t = localStorage.getItem('tema');
-      const escuro = t ? t === 'escuro' : matchMedia('(prefers-color-scheme: dark)').matches;
+      const escuro = matchMedia('(prefers-color-scheme: dark)').matches;
       document.documentElement.classList.toggle('dark', escuro);
       document.documentElement.setAttribute('data-bs-theme', escuro ? 'dark' : 'light');
     } catch (e) {}

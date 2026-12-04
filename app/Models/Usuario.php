@@ -15,6 +15,9 @@ final class Usuario extends Model
     protected string $tabela = 'usuarios';
     protected array $preenchivel = ['nome', 'email', 'senha_hash', 'perfil', 'ativo'];
 
+    /** Tema da interface escolhido pela pessoa (null = segue o sistema operacional). */
+    public const TEMAS = ['claro', 'escuro'];
+
     public const PERFIS = Permissoes::PERFIS;
 
     /**
@@ -149,5 +152,12 @@ final class Usuario extends Model
         $stmt = $this->db()->prepare($sql);
         $stmt->execute($params);
         return (int) $stmt->fetchColumn();
+    }
+
+    /** Guarda o tema preferido (claro/escuro) do usuário. */
+    public function salvarTema(int $id, ?string $tema): void
+    {
+        $stmt = $this->db()->prepare('UPDATE usuarios SET tema = :tema WHERE id = :id');
+        $stmt->execute([':tema' => $tema, ':id' => $id]);
     }
 }

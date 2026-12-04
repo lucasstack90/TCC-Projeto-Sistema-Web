@@ -21,8 +21,8 @@ use Models\Adotante;
  *   GET    /api/adotantes/{id}/documentos/{doc}    documento         abre o arquivo no navegador
  *   DELETE /api/adotantes/{id}/documentos/{doc}    removerDocumento  (fica guardado com quem removeu)
  *
- * Os processos de adoção ainda ficam no navegador; por isso a regra "adotante
- * com processo não pode ser excluído" é conferida na tela de Adoções.
+ * Adotante com processo de adoção não pode ser excluído (fica no histórico):
+ * a regra é conferida aqui, no destroy.
  */
 final class AdotanteController extends Controller
 {
@@ -87,6 +87,10 @@ final class AdotanteController extends Controller
     public function destroy(string $id): void
     {
         $this->adotanteOu404($id);
+        // Quem tem processo de adoção fica no histórico.
+        if ((new \Models\Adocao())->processosDoAdotante((int) $id) > 0) {
+            $this->erro('Este adotante tem processos registrados e fica no histórico. Não é possível excluir.', 422);
+        }
         $this->adotantes->excluir((int) $id, $this->usuarioId());
         $this->ok(['removido' => (int) $id]);
     }

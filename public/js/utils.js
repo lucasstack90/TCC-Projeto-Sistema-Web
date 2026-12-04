@@ -20,7 +20,7 @@ const PawUtils = (() => {
 
   const nextId = (list) => Math.max(0, ...list.map(item => item.id)) + 1;
 
-  // Reduz a imagem antes de salvar (o localStorage tem cerca de 5 MB no total).
+  // Reduz a imagem antes de enviar ao servidor (arquivo menor, envio mais rápido).
   function compressImage(file, maxSize = 1000, quality = 0.78) {
     return new Promise((resolve, reject) => {
       if (!file.type.startsWith('image/')) return reject(new Error('Selecione um arquivo de imagem válido.'));
@@ -103,7 +103,28 @@ const PawUtils = (() => {
   // 00000-000
   const maskCep = (value) => digits(value).slice(0, 8).replace(/(\d{5})(\d)/, '$1-$2');
 
+  // --- Gravações na API ------------------------------------------------------
+  // Mensagem para mostrar quando uma gravação falha. Sessão expirada: recarrega a
+  // página, e a guarda de acesso (auth.js) leva ao login.
+  function erroApi(erro) {
+    if (erro?.status === 401) { window.location.reload(); return 'Sessão expirada. Faça login novamente.'; }
+    if (erro?.status === undefined) return 'Sem conexão com o servidor. Verifique se o Apache e o MySQL do XAMPP estão ligados.';
+    return erro.message;
+  }
+
+  // Desliga o botão enquanto a gravação acontece (evita clique duplo e registro repetido).
+  async function gravando(botao, tarefa) {
+    if (botao?.disabled) return undefined;
+    if (botao) botao.disabled = true;
+    try {
+      return await tarefa();
+    } finally {
+      if (botao) botao.disabled = false;
+    }
+  }
+
   return {
+    erroApi, gravando,
     today, formatDate, escapeHtml, plural, code, nextId, compressImage, animalPhoto, maskPhone, checkboxes, checkedValues, money,
     digits, isValidCpf, isValidCnpj, maskCpf, maskCnpj, maskCep
   };

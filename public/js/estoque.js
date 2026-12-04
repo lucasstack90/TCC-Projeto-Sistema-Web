@@ -3,7 +3,10 @@
    lotes com validade (saída FEFO), alertas de estoque mínimo e vencimento,
    inventário (ajuste) e estorno de lançamentos.
    O saldo nunca é digitado: ele é calculado a partir das movimentações (PawData.stockInfo).
-   Depende de: Bootstrap 5, js/dados.js (PawData), js/utils.js (PawUtils) e js/sidebar.js. */
+   Tudo fica no MySQL (/api/estoque/*). A tela confere antes para avisar cedo, mas quem
+   decide é o servidor: saldo suficiente, lote vencido só como perda, mesmo lote com uma
+   validade só e voluntário só com baixa por consumo.
+   Depende de: Bootstrap 5, js/api.js, js/dados.js (PawData), js/utils.js (PawUtils) e js/sidebar.js. */
 
 const $ = (id) => document.getElementById(id);
 const { today, formatDate, escapeHtml, plural } = PawUtils;
@@ -12,16 +15,17 @@ const itemCode = (id) => PawUtils.code('EST', id);
 const moveCode = (id) => PawUtils.code('MOV', id);
 const animalCode = (id) => PawUtils.code('PAW', id);
 
-// Quem registra cada movimentação: o usuário logado (js/auth.js) — fica no histórico.
-const CURRENT_USER = (typeof PawAuth !== 'undefined' && PawAuth.usuario()?.nome) || 'Usuário não identificado';
+// Quem registra cada movimentação é o usuário logado (o servidor grava pela sessão).
 // Perfil voluntário: só dá baixa por consumo ou uso em animal (app/Core/Permissoes.php).
-const SO_CONSUMO = typeof PawAuth !== 'undefined' && !PawAuth.pode('estoque.movimentar');
+// Os dois são preenchidos quando a sessão é confirmada (PawData.iniciar, no fim do arquivo).
+let CURRENT_USER = '';
+let SO_CONSUMO = false;
 const MOTIVOS_CONSUMO = ['consumo', 'uso_animal'];
 
 // ================= Estado =================
-let items = PawData.loadStockItems();
-let moves = PawData.loadStockMoves();
-const animals = PawData.loadAnimals(); // só leitura: usado no "uso em animal"
+let items = [];
+let moves = [];
+let animals = []; // só leitura: usado no "uso em animal"
 
 let infoCache = new Map();
 let openItemId = null;
@@ -55,14 +59,31 @@ function notify(message) {
   toast.show();
 }
 
-// Salva itens e movimentações juntos; se falhar, desfaz o que estava na memória.
-function commit(backup) {
-  if (PawData.saveStockItems(items) && PawData.saveStockMoves(moves)) return true;
-  ({ items, moves } = JSON.parse(backup));
-  notify('Não foi possível salvar. Tente novamente.');
-  return false;
+// Coloca na lista o que o servidor devolveu (item salvo ou movimentações gravadas).
+function applyItem(item) {
+  const index = items.findIndex(i => i.id === item.id);
+  if (index === -1) items.push(item); else items[index] = item;
+  PawData.set('stockItems', items);
 }
-const snapshot = () => JSON.stringify({ items, moves });
+function applyMoves(list) {
+  list.forEach(m => {
+    const index = moves.findIndex(x => x.id === m.id);
+    if (index === -1) moves.push(m); else moves[index] = m;
+  });
+  PawData.set('stockMoves', moves);
+}
+
+// Envia ao servidor com o botão desligado; em caso de erro, mostra a mensagem e devolve null.
+function enviar(botao, pedido) {
+  return PawUtils.gravando(botao, async () => {
+    try {
+      return await pedido();
+    } catch (erro) {
+      notify(PawUtils.erroApi(erro));
+      return null;
+    }
+  });
+}
 
 function coverageText(info) {
   if (info.usable <= 0) return 'Esgotado';
@@ -293,18 +314,16 @@ $('itemForm').addEventListener('submit', (event) => {
     notes: $('itNotes').value.trim()
   };
 
-  const backup = snapshot();
-  let item = existing;
-  if (existing) Object.assign(existing, data);
-  else {
-    item = { id: PawUtils.nextId(items), ...data, active: true };
-    items.push(item);
-  }
-  if (!commit(backup)) return;
-  if (!existing) returnToDetail = item.id; // mostra a ficha do item recém-criado
-  itemModal.hide();
-  render();
-  notify(existing ? 'Item atualizado.' : `Item ${itemCode(item.id)} cadastrado. Registre a primeira entrada.`);
+  enviar($('saveItemButton'), () => (existing
+    ? Api.put(`/estoque/itens/${existing.id}`, data)
+    : Api.post('/estoque/itens', data))).then((item) => {
+    if (!item) return;
+    applyItem(item);
+    if (!existing) returnToDetail = item.id; // mostra a ficha do item recém-criado
+    itemModal.hide();
+    render();
+    notify(existing ? 'Item atualizado.' : `Item ${itemCode(item.id)} cadastrado. Registre a primeira entrada.`);
+  });
 });
 
 $('addPackage').addEventListener('click', () => {
@@ -516,20 +535,20 @@ $('moveForm').addEventListener('submit', (event) => {
   }
 
   const pkg = $('mvMeasure').value === '' ? null : item.packages[Number($('mvMeasure').value)];
-  const backup = snapshot();
-  moves.push({
-    id: PawUtils.nextId(moves), itemId: item.id, type, reason, qty, date,
+  const data = {
+    itemId: item.id, type, reason, qty, date,
     packageLabel: pkg ? `${fmt(typed)} × ${pkg.name}` : '',
-    lots, user: CURRENT_USER, animalId, party: PARTY_LABEL[reason] ? party : '', note,
-    reversalOf: null, reversedBy: null
+    lots, animalId, party: PARTY_LABEL[reason] ? party : '', note
+  };
+  enviar($('saveMoveButton'), () => Api.post('/estoque/movimentacoes', data)).then((gravadas) => {
+    if (!gravadas) return;
+    applyMoves(gravadas);
+    moveModal.hide();
+    render();
+    const after = infoOf(item.id);
+    const warning = type === 'saida' && ['Crítico', 'Em falta'].includes(after.status) ? ` Atenção: ${item.name} está ${after.status.toLowerCase()}.` : '';
+    notify(`${type === 'entrada' ? 'Entrada' : 'Saída'} de ${qtyText(qty, item.unit)} registrada.${warning}`);
   });
-  if (!commit(backup)) return;
-
-  moveModal.hide();
-  render();
-  const after = infoOf(item.id);
-  const warning = type === 'saida' && ['Crítico', 'Em falta'].includes(after.status) ? ` Atenção: ${item.name} está ${after.status.toLowerCase()}.` : '';
-  notify(`${type === 'entrada' ? 'Entrada' : 'Saída'} de ${qtyText(qty, item.unit)} registrada.${warning}`);
 });
 
 document.querySelectorAll('input[name="mvType"]').forEach(radio => radio.addEventListener('change', () => updateMoveForm({ resetMeasure: true })));
@@ -597,24 +616,18 @@ $('countForm').addEventListener('submit', (event) => {
   }
   if (!note) return invalid($('countNote'), 'Escreva a justificativa do ajuste.');
 
-  const backup = snapshot();
-  [['entrada', plus], ['saida', minus]].forEach(([type, parts]) => {
-    if (!parts.length) return;
-    moves.push({
-      id: PawUtils.nextId(moves), itemId: item.id, type, reason: 'ajuste',
-      qty: round3(parts.reduce((s, p) => s + p.qty, 0)), date: today(),
-      packageLabel: '', lots: item.tracksExpiry ? parts : [], user: CURRENT_USER,
-      animalId: null, party: '', note, reversalOf: null, reversedBy: null
-    });
+  // O servidor lança uma entrada e/ou uma saída de "ajuste" com a justificativa.
+  enviar(event.submitter, () => Api.post('/estoque/inventario', { itemId: item.id, note, plus, minus })).then((gravadas) => {
+    if (!gravadas) return;
+    applyMoves(gravadas);
+    countModal.hide();
+    render();
+    notify('Inventário registrado como ajuste.');
   });
-  if (!commit(backup)) return;
-  countModal.hide();
-  render();
-  notify('Inventário registrado como ajuste.');
 });
 
 // ================= Estorno =================
-function reverseMove(id) {
+function reverseMove(id, botao) {
   const m = findMove(id);
   const item = findItem(m.itemId);
   if (!m || m.reversedBy || m.reason === 'estorno') return;
@@ -635,18 +648,14 @@ function reverseMove(id) {
   if (note === null) return;
   if (!note.trim()) { notify('O estorno precisa de um motivo.'); return; }
 
-  const backup = snapshot();
-  const reversal = {
-    id: PawUtils.nextId(moves), itemId: m.itemId, type: m.type === 'entrada' ? 'saida' : 'entrada', reason: 'estorno',
-    qty: m.qty, date: today(), packageLabel: '', lots: m.lots.map(l => ({ ...l })), user: CURRENT_USER,
-    animalId: null, party: '', note: note.trim(), reversalOf: m.id, reversedBy: null
-  };
-  moves.push(reversal);
-  m.reversedBy = reversal.id;
-  if (!commit(backup)) return;
-  render();
-  renderDetail();
-  notify(`${moveCode(m.id)} estornado.`);
+  // O servidor lança o contrário e marca o original como estornado (devolve os dois).
+  enviar(botao, () => Api.post(`/estoque/movimentacoes/${m.id}/estorno`, { note: note.trim() })).then((gravadas) => {
+    if (!gravadas) return;
+    applyMoves(gravadas);
+    render();
+    renderDetail();
+    notify(`${moveCode(m.id)} estornado.`);
+  });
 }
 
 // ================= Ficha do item =================
@@ -773,30 +782,33 @@ $('toggleActive').addEventListener('click', () => {
     return;
   }
   if (item.active && !window.confirm(`Inativar “${item.name}”? Ele sai da lista, mas o histórico é mantido.`)) return;
-  const backup = snapshot();
-  item.active = !item.active;
-  if (!commit(backup)) return;
-  render();
-  renderDetail();
-  notify(item.active ? 'Item reativado.' : 'Item inativado.');
+  enviar($('toggleActive'), () => Api.patch(`/estoque/itens/${item.id}/ativo`, { active: !item.active })).then((salvo) => {
+    if (!salvo) return;
+    applyItem(salvo);
+    render();
+    renderDetail();
+    notify(salvo.active ? 'Item reativado.' : 'Item inativado.');
+  });
 });
 
 $('deleteItem').addEventListener('click', () => {
   const item = findItem(openItemId);
   if (!item || infoOf(item.id).moveCount > 0 || !window.confirm(`Excluir “${item.name}”? Esta ação não pode ser desfeita.`)) return;
-  const backup = snapshot();
-  items = items.filter(i => i.id !== item.id);
-  if (!commit(backup)) return;
-  detailModal.hide();
-  render();
-  notify('Item excluído.');
+  enviar($('deleteItem'), () => Api.del(`/estoque/itens/${item.id}`)).then((ok) => {
+    if (!ok) return;
+    items = items.filter(i => i.id !== item.id);
+    PawData.set('stockItems', items);
+    detailModal.hide();
+    render();
+    notify('Item excluído.');
+  });
 });
 
 $('detailModal').addEventListener('click', (event) => {
   const tab = event.target.closest('[data-tab]');
   if (tab) showTab(tab.dataset.tab);
   const reverse = event.target.closest('[data-reverse]');
-  if (reverse) reverseMove(Number(reverse.dataset.reverse));
+  if (reverse) reverseMove(Number(reverse.dataset.reverse), reverse);
   const discard = event.target.closest('[data-discard]');
   if (discard) {
     const lot = infoOf(openItemId).lots.find(l => l.lot === discard.dataset.discard);
@@ -829,8 +841,16 @@ $('statusFilter').innerHTML += PawData.STOCK_STATUS.map(s => `<option>${s}</opti
 $('itCategory').innerHTML = PawData.STOCK_CATEGORIES.map(c => `<option>${c}</option>`).join('');
 $('itUnit').innerHTML = PawData.STOCK_UNITS.map(u => `<option>${u}</option>`).join('');
 
-render();
+// ================= Início: busca os dados no servidor e monta a tela =================
+PawData.iniciar(['stockItems', 'stockMoves', 'animals'], () => {
+  CURRENT_USER = (typeof PawAuth !== 'undefined' && PawAuth.usuario()?.nome) || 'Usuário não identificado';
+  SO_CONSUMO = typeof PawAuth !== 'undefined' && !PawAuth.pode('estoque.movimentar');
+  items = PawData.loadStockItems();
+  moves = PawData.loadStockMoves();
+  animals = PawData.loadAnimals();
+  render();
 
-// Link direto (dashboard ou outro módulo): estoque.html?item=3
-const linkedId = Number(new URLSearchParams(window.location.search).get('item'));
-if (findItem(linkedId)) openDetail(linkedId);
+  // Link direto (dashboard ou outro módulo): estoque.html?item=3
+  const linkedId = Number(new URLSearchParams(window.location.search).get('item'));
+  if (findItem(linkedId)) openDetail(linkedId);
+});

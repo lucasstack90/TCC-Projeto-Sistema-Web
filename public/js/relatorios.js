@@ -2,7 +2,8 @@
    Nada aqui é digitado à mão: todos os números saem dos outros módulos
    (Animais, Resgates, Adoções e Estoque) através de js/dados.js.
    A única informação própria do relatório é a configuração (ONG, parceria e metas)
-   e a análise escrita pela equipe em cada período.
+   e a análise escrita pela equipe em cada período — gravadas no MySQL
+   (/api/relatorio/configuracao e /api/relatorio/analises/{período}).
 
    Estrutura pensada para a prestação de contas de parcerias com o município
    (Lei 13.019/2014 — MROSC): relatório de execução do objeto (metas, atividades
@@ -24,7 +25,7 @@ const OLD_RESCUE_DAYS = 7;   // resgate em aberto há mais de 7 dias
 // Permissões do perfil logado (js/auth.js). Sem PawAuth (protótipo), libera tudo.
 const podePerfil = (permissao) => typeof PawAuth === 'undefined' || PawAuth.pode(permissao);
 
-const SECTIONS = [
+const ALL_SECTIONS = [
   { id: 'identificacao', label: 'Identificação', models: ['prefeitura', 'gestao', 'completo'] },
   { id: 'resumo', label: 'Resumo do período', models: ['prefeitura', 'gestao', 'completo'] },
   { id: 'metas', label: 'Metas e resultados', models: ['prefeitura', 'gestao', 'completo'] },
@@ -38,9 +39,11 @@ const SECTIONS = [
   { id: 'pendencias', label: 'Pendências e pontos de atenção', models: ['gestao', 'completo'] },
   { id: 'analise', label: 'Análise da equipe', models: ['prefeitura', 'gestao', 'completo'] },
   { id: 'assinatura', label: 'Declaração e assinatura', models: ['prefeitura', 'completo'] }
-].filter(s => s.id !== 'financeiro' || podePerfil('financeiro.gerenciar')); // caixa só para quem cuida dele
+];
+// Caixa só para quem cuida dele: o filtro é feito quando o perfil é conhecido (fim do arquivo).
+let SECTIONS = ALL_SECTIONS;
 
-let config = PawData.loadReportConfig();
+let config = PawData.normalizeReport();
 let enabled = new Set();
 let charts = [];
 
@@ -67,7 +70,7 @@ const pct = (part, total) => (total ? `${Math.round((part / total) * 100)}%` : '
 const avg = (list) => (list.length ? list.reduce((s, n) => s + n, 0) / list.length : null);
 const daysText = (n) => (n === null ? '—' : `${num(Math.round(n * 10) / 10)} ${Math.round(n) === 1 ? 'dia' : 'dias'}`);
 // LGPD: o relatório sai da organização, então o adotante aparece só com nome e inicial.
-const shortName = (name = '') => { const p = name.trim().split(/\s+/); return p.length > 1 ? `${p[0]} ${p[p.length - 1][0]}.` : p[0] || '—'; };
+// O servidor já manda só o nome abreviado e o bairro (adopterShort, adopterDistrict).
 const badge = (text, cls) => `<span class="status-badge ${cls}">${escapeHtml(text)}</span>`;
 
 function countBy(list, keyFn) {
@@ -93,7 +96,6 @@ const kpi = (value, label, hint = '', tone = '') =>
 function loadAll() {
   return {
     animals: PawData.loadAnimals(),
-    adopters: PawData.loadAdopters(),
     adoptions: PawData.loadAdoptions(),
     rescues: PawData.loadRescues(),
     items: PawData.loadStockItems(),
@@ -239,7 +241,7 @@ function calcPending(c) {
   const list = [];
   const add = (level, icon, text, href) => list.push({ level, icon, text, href });
 
-  PawData.loadRescues().filter(r => PawData.OPEN_RESCUE_STAGES.includes(r.stage)).forEach(r => {
+  c.data.rescues.filter(r => PawData.OPEN_RESCUE_STAGES.includes(r.stage)).forEach(r => {
     const age = daysBetween(r.date, TODAY);
     const urgent = r.priority === 'Crítica' || r.priority === 'Alta';
     if (urgent || age > OLD_RESCUE_DAYS) {
@@ -261,7 +263,7 @@ function calcPending(c) {
   c.stock.alerts.expiring.forEach(({ item, info }) => add('media', 'bi-hourglass-split',
     `${escapeHtml(item.name)}: lote ${info.expiringLots.map(l => `${escapeHtml(l.lot)} vence em ${l.daysLeft} dias`).join(', ')}.`, 'estoque.html'));
   c.adoptions.stalled.forEach(a => {
-    const animal = PawData.loadAnimals().find(x => x.id === a.animalId);
+    const animal = c.data.animals.find(x => x.id === a.animalId);
     add('media', 'bi-heart', `Processo ${code('ADO', a.id)} (${escapeHtml(animal?.name || 'animal')}) parado há ${a.idle} dias na etapa "${a.stage}".`,
       `adocoes.html?processo=${a.id}`);
   });
@@ -449,12 +451,10 @@ const R = {
   adocoes(c) {
     const ad = c.adoptions;
     const animals = c.data.animals;
-    const adopters = c.data.adopters;
     const rows = ad.done.map(x => {
       const an = animals.find(a => a.id === x.animalId);
-      const person = adopters.find(a => a.id === x.adopterId);
       return [code('ADO', x.id), formatDate(x.closedAt), escapeHtml(an ? `${an.name} (${an.species})` : '—'),
-        escapeHtml(shortName(person?.name)), escapeHtml(person?.district || '—'), daysText(daysBetween(x.openedAt, x.closedAt))];
+        escapeHtml(x.adopterShort || '—'), escapeHtml(x.adopterDistrict || '—'), daysText(daysBetween(x.openedAt, x.closedAt))];
     });
     return `<div class="kpi-grid small">
         ${kpi(ad.opened.length, 'Processos abertos')}
@@ -691,17 +691,26 @@ $('sectionToggles').addEventListener('change', (e) => {
   render();
 });
 
-// ---------- Análise escrita (salva por período, sem recarregar a página) ----------
+// ---------- Análise escrita (salva no servidor por período, sem recarregar a página) ----------
+// Grava um pouco depois que a pessoa para de digitar (não a cada tecla).
 let saveTimer;
+async function salvarAnalise(periodo) {
+  try {
+    await Api.put(`/relatorio/analises/${periodo}`, config.narratives[periodo]);
+    PawData.set('report', config);
+  } catch (erro) {
+    showToast(`A análise não foi salva: ${PawUtils.erroApi(erro)}`);
+  }
+}
 $('report').addEventListener('input', (e) => {
   const key = e.target.dataset?.narrative;
   if (!key) return;
   const p = currentPeriod();
-  config.narratives[p.key] = { ...(config.narratives[p.key] || {}), [key]: e.target.value };
+  config.narratives[p.key] = { activities: '', difficulties: '', nextSteps: '', ...config.narratives[p.key], [key]: e.target.value };
   const print = document.querySelector(`[data-print="${key}"]`);
   if (print) print.innerHTML = escapeHtml(e.target.value) || '<span class="muted">Não informado.</span>';
   clearTimeout(saveTimer);
-  saveTimer = setTimeout(() => PawData.saveReportConfig(config), 400);
+  saveTimer = setTimeout(() => salvarAnalise(p.key), 800);
 });
 
 // ---------- Configuração ----------
@@ -746,14 +755,24 @@ $('configForm').addEventListener('submit', (e) => {
     return;
   }
   $('cfEnd').setCustomValidity('');
+  const novo = structuredClone(config);
   Object.entries(CONFIG_FIELDS).forEach(([id, [group, key]]) => {
     const raw = $(id).value.trim();
-    config[group][key] = group === 'goals' ? Math.max(0, Number(raw) || 0) : raw;
+    novo[group][key] = group === 'goals' ? Math.max(0, Number(raw) || 0) : raw;
   });
-  config.partnership.publicFunding = $('cfFunding').checked;
-  PawData.saveReportConfig(config) ? showToast('Configuração salva.') : showToast('Não foi possível salvar a configuração.');
-  configModal.hide();
-  render();
+  novo.partnership.publicFunding = $('cfFunding').checked;
+  PawUtils.gravando(e.submitter, async () => {
+    try {
+      config = PawData.normalizeReport(await Api.put('/relatorio/configuracao', novo));
+    } catch (erro) {
+      showToast(PawUtils.erroApi(erro));
+      return;
+    }
+    PawData.set('report', config);
+    showToast('Configuração salva.');
+    configModal.hide();
+    render();
+  });
 });
 $('cfEnd').addEventListener('input', () => $('cfEnd').setCustomValidity(''));
 
@@ -802,9 +821,13 @@ $('exportCsv').addEventListener('click', () => {
   showToast('Indicadores exportados em CSV.');
 });
 
-// ---------- Início ----------
-applyModel($('reportModel').value);
-// Datas iniciais: ano corrente (o usuário ajusta em De / Até).
-$('periodStart').value = `${parse(TODAY).getFullYear()}-01-01`;
-$('periodEnd').value = `${parse(TODAY).getFullYear()}-12-31`;
-render();
+// ---------- Início: busca os dados no servidor e monta o relatório ----------
+PawData.iniciar(['animals', 'adoptions', 'rescues', 'stockItems', 'stockMoves', 'report'], () => {
+  SECTIONS = ALL_SECTIONS.filter(s => s.id !== 'financeiro' || podePerfil('financeiro.gerenciar'));
+  config = PawData.loadReportConfig();
+  applyModel($('reportModel').value);
+  // Datas iniciais: ano corrente (o usuário ajusta em De / Até).
+  $('periodStart').value = `${parse(TODAY).getFullYear()}-01-01`;
+  $('periodEnd').value = `${parse(TODAY).getFullYear()}-12-31`;
+  render();
+});
