@@ -53,11 +53,11 @@ Todos os dados ficam no MySQL e todas as telas exigem login, então o sistema ro
 
    | Perfil | E-mail | O que faz |
    |---|---|---|
-   | Administrador(a) | `admin@pawsafe.local` | tudo: usuários, caixa, configuração do relatório |
-   | Administrador(a) | `tesouraria@pawsafe.local` | segundo administrador (ex.: tesoureiro) |
-   | Equipe | `equipe@pawsafe.local` | operação: animais, adoções, resgates, estoque, registra doações, aprova voluntários |
-   | Veterinário(a) | `veterinario@pawsafe.local` | fichas clínicas, resgates, estoque, consulta o relatório |
-   | Voluntário(a) | `voluntario@pawsafe.local` | consulta animais, registra resgates e consumo no estoque |
+   | Administrador(a) | `admin@pawsafe.org.br` | tudo: usuários, caixa, configuração do relatório |
+   | Administrador(a) | `tesouraria@pawsafe.org.br` | segundo administrador (ex.: tesoureiro) |
+   | Equipe | `equipe@pawsafe.org.br` | operação: animais, adoções, resgates, estoque, registra doações, aprova voluntários |
+   | Veterinário(a) | `veterinario@pawsafe.org.br` | fichas clínicas, resgates, estoque, consulta o relatório |
+   | Voluntário(a) | `voluntario@pawsafe.org.br` | consulta animais, registra resgates e consumo no estoque |
 
    A regra completa de cada perfil está em [`docs/padrao-do-projeto.md`](docs/padrao-do-projeto.md#perfis-de-usuário-e-permissões).
 

@@ -715,24 +715,32 @@ ALTER TABLE pesagens
 --
 -- Usuários de cada perfil para o primeiro acesso e para a apresentação.
 -- Senha de todos: pawsafe123   (TROQUE depois do primeiro login)
---   admin@pawsafe.local        Administrador(a) — coordenação: tudo, usuários, caixa, relatório
---   tesouraria@pawsafe.local   Financeiro       — caixa: doações em dinheiro, despesas, saldo, orçamento
---   equipe@pawsafe.local       Equipe           — operação do dia a dia
---   veterinario@pawsafe.local  Veterinário(a)   — fichas clínicas, resgates, estoque
---   voluntario@pawsafe.local   Voluntário(a)    — consulta animais, resgates, consumo no estoque
+--   admin@pawsafe.org.br        Administrador(a) — coordenação: tudo, usuários, caixa, relatório
+--   tesouraria@pawsafe.org.br   Financeiro       — caixa: doações em dinheiro, despesas, saldo, orçamento
+--   equipe@pawsafe.org.br       Equipe           — operação do dia a dia
+--   veterinario@pawsafe.org.br  Veterinário(a)   — fichas clínicas, resgates, estoque
+--   voluntario@pawsafe.org.br   Voluntário(a)    — consulta animais, resgates, consumo no estoque
 -- O hash abaixo foi gerado com password_hash('pawsafe123', PASSWORD_BCRYPT).
+--
+-- Bancos antigos: os logins eram @pawsafe.local e passam a ser @pawsafe.org.br
+-- (a senha e o histórico continuam os mesmos). Roda antes do INSERT para não
+-- criar uma conta repetida; IGNORE pula quem já tiver o endereço novo.
+UPDATE IGNORE usuarios
+   SET email = REPLACE(email, '@pawsafe.local', '@pawsafe.org.br')
+ WHERE email LIKE '%@pawsafe.local';
+
 INSERT INTO usuarios (nome, email, senha_hash, perfil, ativo) VALUES
-('Administrador',     'admin@pawsafe.local',       '$2y$10$RLEeeR/uNXNV79HI1mARAOxuTT.v84iSwILru9oHIbRj2XxwABtI.', 'administrador', 1),
-('Tesouraria',        'tesouraria@pawsafe.local',  '$2y$10$RLEeeR/uNXNV79HI1mARAOxuTT.v84iSwILru9oHIbRj2XxwABtI.', 'financeiro',    1),
-('Equipe do Abrigo',  'equipe@pawsafe.local',      '$2y$10$RLEeeR/uNXNV79HI1mARAOxuTT.v84iSwILru9oHIbRj2XxwABtI.', 'equipe',        1),
-('Dra. Marina Lopes', 'veterinario@pawsafe.local', '$2y$10$RLEeeR/uNXNV79HI1mARAOxuTT.v84iSwILru9oHIbRj2XxwABtI.', 'veterinario',   1),
-('Voluntário Teste',  'voluntario@pawsafe.local',  '$2y$10$RLEeeR/uNXNV79HI1mARAOxuTT.v84iSwILru9oHIbRj2XxwABtI.', 'voluntario',    1)
+('Administrador',     'admin@pawsafe.org.br',       '$2y$10$RLEeeR/uNXNV79HI1mARAOxuTT.v84iSwILru9oHIbRj2XxwABtI.', 'administrador', 1),
+('Tesouraria',        'tesouraria@pawsafe.org.br',  '$2y$10$RLEeeR/uNXNV79HI1mARAOxuTT.v84iSwILru9oHIbRj2XxwABtI.', 'financeiro',    1),
+('Equipe do Abrigo',  'equipe@pawsafe.org.br',      '$2y$10$RLEeeR/uNXNV79HI1mARAOxuTT.v84iSwILru9oHIbRj2XxwABtI.', 'equipe',        1),
+('Dra. Marina Lopes', 'veterinario@pawsafe.org.br', '$2y$10$RLEeeR/uNXNV79HI1mARAOxuTT.v84iSwILru9oHIbRj2XxwABtI.', 'veterinario',   1),
+('Voluntário Teste',  'voluntario@pawsafe.org.br',  '$2y$10$RLEeeR/uNXNV79HI1mARAOxuTT.v84iSwILru9oHIbRj2XxwABtI.', 'voluntario',    1)
 ON DUPLICATE KEY UPDATE id = id;
 
 -- Bancos importados antes do perfil Financeiro: a conta de teste da tesouraria
 -- era administrador e passa a ser financeiro (só esta conta do seed).
 UPDATE usuarios SET perfil = 'financeiro'
- WHERE email = 'tesouraria@pawsafe.local' AND perfil = 'administrador';
+ WHERE email = 'tesouraria@pawsafe.org.br' AND perfil = 'administrador';
 
 
 -- Dois veterinários de exemplo (o CRMV é único: reimportar não duplica).
