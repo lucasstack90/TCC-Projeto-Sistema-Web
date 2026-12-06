@@ -52,6 +52,13 @@ final class App
     {
         error_log('[PAWSAFE] ' . $e->getMessage() . ' em ' . $e->getFile() . ':' . $e->getLine());
         $dev = Config::get('app.ambiente') === 'dev';
+        // Tabela ou coluna que não existe (42S02 / 42S22): o banco é de uma versão
+        // anterior do sistema. Diz o que fazer em vez de mostrar só o erro do SQL.
+        if ($e instanceof \PDOException && in_array($e->getCode(), ['42S02', '42S22'], true)) {
+            Response::erro('O banco de dados está desatualizado em relação ao sistema. '
+                . 'No phpMyAdmin, importe de novo o arquivo database/schema.sql (os dados são mantidos).'
+                . ($dev ? ' Detalhe: ' . $e->getMessage() : ''), 500);
+        }
         $msg = $dev
             ? $e->getMessage()
             : 'Ocorreu um erro interno. Tente novamente mais tarde.';

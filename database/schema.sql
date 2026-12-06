@@ -647,9 +647,18 @@ ALTER TABLE usuarios
     ADD COLUMN IF NOT EXISTS tema ENUM('claro', 'escuro') NULL AFTER ativo;
 
 ALTER TABLE animais
-    MODIFY sexo ENUM('Macho', 'Fêmea', 'Não identificado') NULL,
     ADD COLUMN IF NOT EXISTS excluido_em  DATETIME     NULL AFTER observacoes,
     ADD COLUMN IF NOT EXISTS excluido_por INT UNSIGNED NULL AFTER excluido_em;
+
+-- Sexo ganhou "Não identificado". Bancos antigos importados sem SET NAMES podem
+-- ter "Fêmea" gravado com o acento quebrado ("FÃªmea"); trocar o ENUM direto
+-- falharia ("Data truncated"). Por isso: vira texto, corrige os valores e só
+-- então volta a ser ENUM. Em banco novo não muda nada.
+ALTER TABLE animais MODIFY sexo VARCHAR(30) NULL;
+UPDATE animais SET sexo = 'Fêmea' WHERE sexo LIKE 'F%' AND sexo <> 'Fêmea';
+UPDATE animais SET sexo = 'Não identificado' WHERE sexo LIKE 'N%' AND sexo <> 'Não identificado';
+UPDATE animais SET sexo = NULL WHERE sexo NOT IN ('Macho', 'Fêmea', 'Não identificado');
+ALTER TABLE animais MODIFY sexo ENUM('Macho', 'Fêmea', 'Não identificado') NULL;
 
 ALTER TABLE vacinas
     ADD COLUMN IF NOT EXISTS veterinario_id INT UNSIGNED NULL AFTER veterinario,
