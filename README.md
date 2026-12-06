@@ -45,7 +45,7 @@ Todos os dados ficam no MySQL e todas as telas exigem login, então o sistema ro
 ### Sistema completo (com back-end, no XAMPP)
 1. Instale o **XAMPP** e ligue **Apache** e **MySQL** no painel.
 2. Copie a pasta do projeto para `xampp/htdocs/` (ex.: `htdocs/pawsafe`).
-3. Crie o banco: abra `http://localhost/phpmyadmin`, importe `database/schema.sql` (cria o banco `pawsafe`, as tabelas e um usuário de cada perfil). Se você já tinha importado uma versão anterior, importe de novo: o arquivo atualiza o banco sem duplicar dados.
+3. Crie o banco: abra `http://localhost/phpmyadmin`, importe `database/schema.sql` (cria o banco `pawsafe`, as tabelas e um usuário de cada perfil). Depois disso não é preciso importar de novo: a cada `git pull` que mudar o `schema.sql`, o próprio sistema atualiza o banco na primeira página aberta (cria tabelas e colunas novas e mantém os dados). Se o banco `pawsafe` nem existir, ele também é criado sozinho. O que foi feito fica anotado em `storage/logs/migracao.log`.
 4. Confira as credenciais em `config/config.php` (no XAMPP padrão: usuário `root`, sem senha).
 5. Abra `http://localhost/pawsafe/public/Pages/Pg_Login.html`.
    - Se o projeto estiver numa subpasta (como acima), defina `base_url` em `config/config.php` como `/pawsafe/public` (ou configure um VirtualHost com `DocumentRoot` em `public/` e deixe `base_url` vazio).

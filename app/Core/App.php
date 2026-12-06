@@ -26,6 +26,10 @@ final class App
         date_default_timezone_set(Config::get('app.fuso', 'America/Sao_Paulo'));
         self::configurarErros();
 
+        // Aplica sozinho as mudanças do database/schema.sql (novas tabelas e
+        // colunas) depois de um git pull. Só trabalha quando o arquivo muda.
+        Migracao::garantir();
+
         Session::iniciar();
         self::$request = Request::capturar();
 
@@ -54,10 +58,20 @@ final class App
         $dev = Config::get('app.ambiente') === 'dev';
         // Tabela ou coluna que não existe (42S02 / 42S22): o banco é de uma versão
         // anterior do sistema. Diz o que fazer em vez de mostrar só o erro do SQL.
+        // Tenta atualizar o banco na hora (Migracao) e pede para repetir a ação.
         if ($e instanceof \PDOException && in_array($e->getCode(), ['42S02', '42S22'], true)) {
-            Response::erro('O banco de dados está desatualizado em relação ao sistema. '
-                . 'No phpMyAdmin, importe de novo o arquivo database/schema.sql (os dados são mantidos).'
-                . ($dev ? ' Detalhe: ' . $e->getMessage() : ''), 500);
+            try {
+                $resumo = Migracao::executar(true);
+                $corrigido = $resumo['comandos'] > 0;
+            } catch (Throwable $falha) {
+                $corrigido = false;
+                error_log('[PAWSAFE] Migração: ' . $falha->getMessage());
+            }
+            Response::erro($corrigido
+                ? 'O banco de dados foi atualizado agora para a versão nova do sistema. Recarregue a página (F5).'
+                : 'O banco de dados está desatualizado e não foi possível atualizá-lo sozinho. '
+                    . 'Veja o arquivo storage/logs/migracao.log ou importe database/schema.sql no phpMyAdmin.'
+                    . ($dev ? ' Detalhe: ' . $e->getMessage() : ''), 500);
         }
         $msg = $dev
             ? $e->getMessage()

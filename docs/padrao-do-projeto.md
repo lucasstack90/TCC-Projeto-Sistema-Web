@@ -86,7 +86,7 @@ destacar cada campo.
 Use o módulo de **Animais** como molde. Para criar, por exemplo, o módulo de
 Resgates:
 
-1. **Tabela** — adicione a tabela em `database/schema.sql`.
+1. **Tabela** — adicione a tabela em `database/schema.sql`. Não é preciso reimportar: `app/Core/Migracao.php` aplica o arquivo sozinho quando ele muda (e adiciona as colunas novas dos `CREATE TABLE` em tabelas que já existem).
 2. **Model** — crie `app/Models/Resgate.php` estendendo `Core\Model`:
 
    ```php

@@ -33,6 +33,9 @@ return [
         'usuario'=> getenv('PAWSAFE_DB_USER') ?: 'root',
         'senha'  => getenv('PAWSAFE_DB_PASS') ?: '',
         'charset'=> 'utf8mb4',
+        // Aplica sozinho as mudanças do database/schema.sql depois de um git pull
+        // (cria o banco, tabelas e colunas que faltarem; os dados são mantidos).
+        'atualizar_automaticamente' => true,
     ],
 
     // Sessão (login).
