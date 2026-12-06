@@ -2,13 +2,15 @@
    Equipe (ativos e inativos) e interessados que chegaram pelo formulário público
    (Pages/voluntario-cadastro.html). Dados do artigo: nome completo, e-mail, telefone,
    habilidades, experiências prévias e disponibilidade de horários.
-   Depende de: Bootstrap 5, js/dados.js (PawData), js/utils.js (PawUtils) e js/sidebar.js. */
+   Os dados ficam no MySQL (/api/voluntarios); o servidor confere e-mail repetido,
+   as mudanças de situação permitidas a cada perfil e quem pode ser excluído.
+   Depende de: Bootstrap 5, js/api.js, js/dados.js (PawData), js/utils.js (PawUtils) e js/sidebar.js. */
 
 const $ = (id) => document.getElementById(id);
 const { today, formatDate, escapeHtml, plural, checkboxes, checkedValues, maskPhone } = PawUtils;
 
 // ================= Estado =================
-let volunteers = PawData.loadVolunteers();
+let volunteers = [];
 let view = 'team'; // 'team' (ativos e inativos) | 'pending' (interessados)
 
 const modal = new bootstrap.Modal($('volunteerModal'));
@@ -25,10 +27,11 @@ function notify(message) {
   toast.show();
 }
 
-function save() {
-  if (PawData.saveVolunteers(volunteers)) return true;
-  notify('Não foi possível salvar.');
-  return false;
+// Troca (ou inclui) a pessoa devolvida pelo servidor na lista da tela.
+function applyVolunteer(volunteer) {
+  const index = volunteers.findIndex(v => v.id === volunteer.id);
+  if (index === -1) volunteers.push(volunteer); else volunteers[index] = volunteer;
+  PawData.set('volunteers', volunteers);
 }
 
 // ================= Lista =================
@@ -57,8 +60,10 @@ function cardHtml(v) {
         <span class="status-badge ${PawData.volunteerClass(v.status)}">${v.status}</span>
       </div>
       <div class="volunteer-contact">
-        <span><i class="bi bi-telephone"></i>${escapeHtml(v.phone)}</span>
-        <span><i class="bi bi-envelope"></i>${escapeHtml(v.email)}</span>
+        ${v.anonymized
+          ? '<span><i class="bi bi-shield-check"></i>Dados anonimizados (LGPD)</span>'
+          : `<span><i class="bi bi-telephone"></i>${escapeHtml(v.phone)}</span>
+        <span><i class="bi bi-envelope"></i>${escapeHtml(v.email)}</span>`}
       </div>
       <div class="skill-tags">${v.skills.map(s => `<span class="skill-tag">${escapeHtml(s)}</span>`).join('')}</div>
       <p class="volunteer-availability"><i class="bi bi-calendar-week"></i>${v.days.join(', ')} · ${v.shifts.join(', ')}</p>
@@ -116,16 +121,22 @@ const STATUS_ACTIONS = {
   'Inativo': [{ to: 'Ativo', label: 'Reativar', icon: 'bi-play-circle', style: 'btn-green', perm: 'voluntarios.gerenciar' }]
 };
 
-function changeStatus(id, to) {
+function changeStatus(id, to, button) {
   const v = findVolunteer(id);
   if (!v) return;
   const acao = STATUS_ACTIONS[v.status].find(a => a.to === to);
   if (!acao || !podePerfil(acao.perm)) return; // fora do perfil: não faz nada
-  v.status = to;
-  if (!save()) return;
-  render();
-  if (Number($('volunteerId').value) === id) renderStatus(v);
-  notify(to === 'Ativo' ? `${v.name.split(' ')[0]} agora faz parte da equipe.` : `${v.name} foi inativado(a).`);
+  PawUtils.gravando(button, async () => {
+    try {
+      const atualizado = await Api.patch(`/voluntarios/${id}/status`, { status: to });
+      applyVolunteer(atualizado);
+      render();
+      if (Number($('volunteerId').value) === id) renderStatus(atualizado);
+      notify(to === 'Ativo' ? `${v.name.split(' ')[0]} agora faz parte da equipe.` : `${v.name} foi inativado(a).`);
+    } catch (erro) {
+      notify(PawUtils.erroApi(erro));
+    }
+  });
 }
 
 function renderStatus(v) {
@@ -163,8 +174,17 @@ function openForm(v = null) {
   if (v) renderStatus(v);
   $('deleteVolunteer').classList.toggle('d-none', !v);
   $('saveVolunteerButton').innerHTML = `<i class="bi bi-check2 me-2"></i>${v ? 'Salvar alterações' : 'Cadastrar voluntário'}`;
+  // Anonimizado (LGPD): só leitura, sem mudar situação, excluir ou exportar.
+  const anonimizado = Boolean(v?.anonymized);
+  $('volunteerPrivacy').classList.toggle('d-none', !v || anonimizado);
+  $('anonymizedNote').classList.toggle('d-none', !anonimizado);
+  if (anonimizado) {
+    $('statusBar').classList.add('d-none');
+    $('deleteVolunteer').classList.add('d-none');
+  }
+  $('saveVolunteerButton').classList.toggle('d-none', anonimizado);
   // Sem permissão de gerenciar (perfil equipe), a ficha fica só para leitura.
-  const editavel = podePerfil('voluntarios.gerenciar');
+  const editavel = podePerfil('voluntarios.gerenciar') && !anonimizado;
   form.querySelectorAll('input, select, textarea').forEach(el => { el.disabled = !editavel; });
   modal.show();
 }
@@ -196,53 +216,51 @@ form.addEventListener('submit', (event) => {
   if (!data.days.length || !data.shifts.length) return showError('Marque ao menos um dia e um turno disponíveis.');
   if (volunteers.some(v => v.email === data.email && v.id !== existing?.id)) return showError('Já existe alguém cadastrado com este e-mail.');
   if (!existing && !$('vConsent').checked) return showError('Confirme o consentimento do voluntário (LGPD).');
+  if (!existing) data.consent = true;
 
-  let renamedRescues = 0;
-  if (existing) {
-    // Os resgates guardam o nome do responsável; ao renomear, eles acompanham.
-    if (existing.name !== data.name) {
-      const rescues = PawData.loadRescues();
-      rescues.filter(r => r.responsible === existing.name).forEach(r => { r.responsible = data.name; renamedRescues++; });
-      if (renamedRescues) PawData.saveRescues(rescues);
+  // Os resgates apontam para o voluntário pelo id: trocar o nome aqui já vale para eles.
+  PawUtils.gravando($('saveVolunteerButton'), async () => {
+    try {
+      applyVolunteer(existing
+        ? await Api.put(`/voluntarios/${existing.id}`, data)
+        : await Api.post('/voluntarios', data));
+      modal.hide();
+      render();
+      notify(existing ? 'Cadastro atualizado.' : `${data.name} incluído(a) na equipe.`);
+    } catch (erro) {
+      showError(PawUtils.erroApi(erro));
     }
-    Object.assign(existing, data);
-  } else {
-    volunteers.push({
-      id: PawUtils.nextId(volunteers), ...data,
-      status: 'Ativo', source: 'Cadastro interno', consent: true, createdAt: today()
-    });
-  }
-
-  if (!save()) return;
-  modal.hide();
-  render();
-  notify(existing
-    ? `Cadastro atualizado${renamedRescues ? ` (nome trocado em ${plural(renamedRescues, 'resgate', 'resgates')})` : ''}.`
-    : `${data.name} incluído(a) na equipe.`);
+  });
 });
 
 $('deleteVolunteer').addEventListener('click', () => {
   if (!podePerfil('voluntarios.gerenciar')) return;
   const v = findVolunteer(Number($('volunteerId').value));
   if (!v) return;
-  const rescuesHandled = PawData.loadRescues().filter(r => r.responsible === v.name).length;
-  if (rescuesHandled) {
-    notify(`${v.name} é responsável por ${plural(rescuesHandled, 'resgate', 'resgates')}. Use “Inativar” para manter o histórico.`);
+  if (v.rescues) {
+    notify(`${v.name} é responsável por ${plural(v.rescues, 'resgate', 'resgates')}. Use “Inativar” para manter o histórico.`);
     return;
   }
   const question = v.status === 'Interessado' ? `Descartar a inscrição de ${v.name}?` : `Excluir ${v.name} da equipe?`;
   if (!window.confirm(`${question} Esta ação não pode ser desfeita.`)) return;
-  volunteers = volunteers.filter(item => item.id !== v.id);
-  save();
-  modal.hide();
-  render();
-  notify('Cadastro excluído.');
+  PawUtils.gravando($('deleteVolunteer'), async () => {
+    try {
+      await Api.del(`/voluntarios/${v.id}`);
+      volunteers = volunteers.filter(item => item.id !== v.id);
+      PawData.set('volunteers', volunteers);
+      modal.hide();
+      render();
+      notify('Cadastro excluído.');
+    } catch (erro) {
+      notify(PawUtils.erroApi(erro));
+    }
+  });
 });
 
 $('vPhone').addEventListener('input', (e) => { e.target.value = maskPhone(e.target.value); });
 form.addEventListener('input', () => $('formError').classList.add('d-none'));
 
-// Link para divulgar (Instagram, WhatsApp...). No protótipo só funciona no mesmo computador.
+// Link para divulgar (Instagram, WhatsApp...). As inscrições chegam direto ao banco.
 $('copyLink').addEventListener('click', async () => {
   const url = new URL('voluntario-cadastro.html', window.location.href).href;
   try {
@@ -260,8 +278,8 @@ document.addEventListener('click', (event) => {
   const d = target.dataset;
   if (d.view) setView(d.view);
   else if (d.open) openForm(findVolunteer(Number(d.open)));
-  else if (d.approve) changeStatus(Number(d.approve), 'Ativo');
-  else if (d.status) changeStatus(Number($('volunteerId').value), d.status);
+  else if (d.approve) changeStatus(Number(d.approve), 'Ativo', target);
+  else if (d.status) changeStatus(Number($('volunteerId').value), d.status, target);
 });
 
 $('search').addEventListener('input', render);
@@ -280,4 +298,44 @@ $('skillFilter').innerHTML += PawData.SKILLS.map(s => `<option>${s}</option>`).j
 $('dayFilter').innerHTML += PawData.DAYS.map(d => `<option>${d}</option>`).join('');
 $('vRole').innerHTML = PawData.ROLES.map(r => `<option>${r}</option>`).join('');
 
-render();
+// ================= Início: busca a lista no servidor e monta a tela =================
+PawData.iniciar(['volunteers'], () => {
+  volunteers = PawData.loadVolunteers();
+  render();
+});
+
+// ================= Pedido do titular (LGPD) =================
+// Exportar: baixa um arquivo .json com tudo o que o sistema guarda da pessoa.
+$('exportVolunteer').addEventListener('click', (e) => {
+  const v = findVolunteer(Number($('volunteerId').value));
+  if (!v) return;
+  PawUtils.gravando(e.currentTarget, async () => {
+    try {
+      const pacote = await Api.get(`/voluntarios/${v.id}/dados-pessoais`);
+      PawUtils.baixarJson(`dados-pessoais-voluntario-${v.id}.json`, pacote);
+      notify('Arquivo gerado. Entregue ao titular por um canal seguro.');
+    } catch (erro) {
+      notify(PawUtils.erroApi(erro));
+    }
+  });
+});
+
+// Anonimizar: apaga os dados pessoais e mantém o vínculo com os resgates atendidos.
+$('anonymizeVolunteer').addEventListener('click', (e) => {
+  const v = findVolunteer(Number($('volunteerId').value));
+  if (!v) return;
+  if (!window.confirm(`Anonimizar o cadastro de ${v.name}?\nNome, contatos, disponibilidade e anotações serão apagados e não podem ser recuperados. A pessoa fica inativa e os resgates continuam no histórico.`)) return;
+  const nota = window.prompt('Observação para o registro (opcional): como o pedido chegou?', '');
+  if (nota === null) return;
+  PawUtils.gravando(e.currentTarget, async () => {
+    try {
+      applyVolunteer(await Api.post(`/voluntarios/${v.id}/anonimizar`, { note: nota }));
+    } catch (erro) {
+      notify(PawUtils.erroApi(erro));
+      return;
+    }
+    modal.hide();
+    render();
+    notify('Cadastro anonimizado. O pedido ficou registrado.');
+  });
+});

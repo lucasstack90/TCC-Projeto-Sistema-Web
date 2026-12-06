@@ -216,20 +216,40 @@ Travas da gestão de usuários: ninguém muda o próprio perfil, desativa ou exc
 própria conta, e o sistema nunca fica sem um administrador ativo. Cada
 movimentação de estoque registra o nome do usuário logado que a fez.
 
-> Enquanto Adoções, Resgates, Estoque etc. ainda gravam no `localStorage`, o
-> bloqueio desses módulos é feito na interface. Quando cada um migrar para a API,
-> basta proteger as rotas dele com a permissão correspondente.
+> Todos os módulos gravam pela API: o bloqueio vale no servidor (rotas com
+> `ExigirPermissao`); a interface só esconde o que o perfil não usa.
+
+## Direitos do titular (LGPD)
+
+Atendidos pela coordenação (permissão `titulares.gerenciar`, só administrador),
+em `app/Controllers/TitularController.php`:
+
+| Rota | O que faz |
+|---|---|
+| `GET /api/privacidade` (pública) | Nome da ONG e contato do encarregado, para `Pages/privacidade.html` |
+| `GET /api/adotantes/{id}/dados-pessoais` | Exporta tudo o que há do adotante (cadastro, documentos, processos) |
+| `POST /api/adotantes/{id}/anonimizar` | Apaga dados pessoais e documentos; mantém os processos `{ note }` |
+| `GET /api/voluntarios/{id}/dados-pessoais` | Exporta o cadastro e os resgates sob responsabilidade da pessoa |
+| `POST /api/voluntarios/{id}/anonimizar` | Apaga dados pessoais, inativa; mantém os resgates `{ note }` |
+| `GET /api/lgpd/solicitacoes` | Registro dos pedidos atendidos (tabela `lgpd_solicitacoes`) |
+
+- Anonimizado = colunas `anonimizado_em` / `anonimizado_por`. O cadastro não pode
+  mais ser editado nem reativado; o CPF do adotante vira `NULL` (pode voltar a
+  ser usado num cadastro novo).
+- O registro de adoção na ficha do animal (“Adotado por Fulano”) também perde o nome.
+- Anonimizar adotante com processo em andamento é recusado (422).
+- O encarregado de dados (nome e e-mail) fica em `relatorio_configuracao`.
 
 ## Adotantes e documentos (já no servidor)
 
 O cadastro de adotantes (módulo de Adoções) usa a API `/api/adotantes`; os
-processos de adoção ainda ficam no navegador e apontam para o id do adotante.
+processos de adoção usam `/api/adocoes` e apontam para o id do adotante.
 Todas as rotas exigem `adotantes.gerenciar` (administrador e equipe) — são dados
 pessoais (LGPD).
 
 | Rota | O que faz |
 |---|---|
-| `GET`, `POST /api/adotantes` · `GET`, `PUT`, `DELETE /api/adotantes/{id}` | Lista, cadastra, edita, exclui (lógico) |
+| `GET`, `POST /api/adotantes` · `GET`, `PUT`, `DELETE /api/adotantes/{id}` | Lista, cadastra, edita, exclui (sem processos: sai da lista já anonimizado) |
 | `POST /api/adotantes/{id}/documentos` | Envia um documento (`{ name, file: dataURL }`) |
 | `GET /api/adotantes/{id}/documentos/{doc}` | Abre o documento no navegador |
 | `DELETE /api/adotantes/{id}/documentos/{doc}` | Remove (fica guardado com quem removeu) |
@@ -243,9 +263,6 @@ pessoais (LGPD).
   qualquer computador. Cada documento mostra quem enviou e quando.
 - O servidor repete as regras da tela: CPF válido e único, 18 anos ou mais,
   consentimento LGPD obrigatório (a data do consentimento é guardada).
-- Adotantes e documentos que existiam só no navegador (antes do servidor) são
-  enviados automaticamente na primeira vez que a tela de Adoções abre, e os
-  processos passam a apontar para o id do servidor.
 
 ## Módulo de Animais e ficha clínica (já no servidor)
 

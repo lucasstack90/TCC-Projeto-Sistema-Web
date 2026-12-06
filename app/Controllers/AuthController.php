@@ -56,7 +56,7 @@ final class AuthController extends Controller
 
         $tentativas->limpar($ip, $email);
         Session::logar($usuario);
-        $this->ok($this->dadosDaSessao());
+        $this->ok($this->dadosDaSessao($usuario['tema'] ?? null));
     }
 
     public function logout(): void
@@ -80,14 +80,29 @@ final class AuthController extends Controller
         }
 
         Session::atualizarUsuario($atual);
-        $this->ok($this->dadosDaSessao());
+        $this->ok($this->dadosDaSessao($atual['tema'] ?? null));
     }
 
-    private function dadosDaSessao(): array
+    /**
+     * Tema da interface (claro/escuro), guardado no cadastro do usuário: vale em
+     * qualquer computador e nada fica salvo no navegador.
+     */
+    public function tema(): void
+    {
+        $tema = $this->req->input('tema');
+        if (!in_array($tema, Usuario::TEMAS, true)) {
+            $this->erro('Tema inválido.', 422, ['tema' => 'Use "claro" ou "escuro".']);
+        }
+        (new Usuario())->salvarTema((int) Session::usuario()['id'], $tema);
+        $this->ok(['tema' => $tema]);
+    }
+
+    private function dadosDaSessao(?string $tema): array
     {
         $u = Session::usuario();
         return [
             'usuario'    => $u + ['perfilRotulo' => Permissoes::ROTULOS[$u['perfil']] ?? $u['perfil']],
+            'tema'       => $tema, // null = acompanha o sistema operacional
             'permissoes' => Permissoes::doPerfil($u['perfil']),
             'todas'      => Permissoes::TODAS, // a interface marca o que falta (classes "sem-...")
             'csrf'       => Csrf::token(),

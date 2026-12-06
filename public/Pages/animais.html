@@ -5,13 +5,16 @@
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <meta name="theme-color" content="#244438">
   <script>
-    /* Aplica o tema salvo antes de desenhar a página (evita piscar o tema claro). */
+    /* Tema do sistema operacional antes de desenhar a página (evita piscar).
+       A tela fica oculta até o servidor confirmar a sessão e enviar os dados
+       (js/auth.js e js/dados.js); o tema escolhido pelo usuário vem junto.
+       Nada é lido do navegador. */
     try {
-      const t = localStorage.getItem('tema');
-      const escuro = t ? t === 'escuro' : matchMedia('(prefers-color-scheme: dark)').matches;
+      const escuro = matchMedia('(prefers-color-scheme: dark)').matches;
       document.documentElement.classList.toggle('dark', escuro);
       document.documentElement.setAttribute('data-bs-theme', escuro ? 'dark' : 'light');
     } catch (e) {}
+    document.documentElement.classList.add('pawsafe-carregando');
   </script>
   <link rel="icon" type="image/svg+xml" href="../Img/pata.svg">
   <title>PAWSAFE | Animais</title>
@@ -42,11 +45,6 @@
     <i class="bi bi-info-circle me-2"></i>
     <span class="so-perfil-veterinario">Perfil veterinário: você registra vacinas, histórico e pesagens nas fichas. O cadastro dos animais é feito pela equipe.</span>
     <span class="so-perfil-voluntario">Perfil voluntário: modo consulta. Você pode ver as fichas; alterações são feitas pela equipe.</span>
-  </div>
-
-  <!-- Aparece só se o servidor não responder: mostra a última cópia, sem salvar (js/animais.js) -->
-  <div class="alert-soft warning mb-3 d-none" role="status" id="offlineNote">
-    <i class="bi bi-wifi-off me-2"></i>Sem conexão com o servidor: mostrando a última cópia salva neste computador. Ligue o Apache e o MySQL do XAMPP para registrar.
   </div>
 
   <section class="filter-panel">

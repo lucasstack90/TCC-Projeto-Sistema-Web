@@ -5,10 +5,10 @@
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <meta name="theme-color" content="#244438">
   <script>
-    /* Aplica o tema salvo antes de desenhar a página (evita piscar o tema claro). */
+    /* Tema do sistema operacional antes de desenhar a página (evita piscar).
+       Nada é lido do navegador: a escolha do usuário fica no servidor. */
     try {
-      const t = localStorage.getItem('tema');
-      const escuro = t ? t === 'escuro' : matchMedia('(prefers-color-scheme: dark)').matches;
+      const escuro = matchMedia('(prefers-color-scheme: dark)').matches;
       document.documentElement.classList.toggle('dark', escuro);
       document.documentElement.setAttribute('data-bs-theme', escuro ? 'dark' : 'light');
     } catch (e) {}
@@ -65,13 +65,20 @@
       <div class="choice-options shift-options" id="vShifts" role="group" aria-labelledby="secDisp lblTurnos"></div>
     </section>
 
+    <!-- Campo-isca contra robôs: escondido das pessoas e dos leitores de tela. Se vier preenchido, o servidor ignora o envio. -->
+    <div class="campo-isca" aria-hidden="true">
+      <label for="vWebsite">Site (deixe em branco)</label>
+      <input id="vWebsite" name="website" type="text" tabindex="-1" autocomplete="off">
+    </div>
+
     <div class="signup-submit">
       <label class="consent">
         <input id="vConsent" type="checkbox" required>
-        <span>Autorizo a organização a guardar estes dados para contato sobre voluntariado (LGPD). *</span>
+        <span>Autorizo a organização a guardar estes dados para contato sobre voluntariado (LGPD). Li a <a href="privacidade.html" target="_blank" rel="noopener">política de privacidade</a>. *</span>
       </label>
+      <p class="privacy-note mt-2 mb-0"><i class="bi bi-shield-check" aria-hidden="true"></i> Seus dados ficam só com a equipe da organização e servem para falar com você e montar a escala. Guardamos enquanto você fizer parte da equipe (inscrição não aprovada: até 1 ano). Você pode pedir uma cópia, a correção ou a eliminação a qualquer momento — veja como na <a href="privacidade.html" target="_blank" rel="noopener">política de privacidade</a>.</p>
       <div id="signupError" class="alert-soft warning mt-3 mb-0 d-none" role="alert"></div>
-      <button type="submit" class="btn btn-green btn-enviar mt-3"><i class="bi bi-send" aria-hidden="true"></i>Enviar inscrição</button>
+      <button type="submit" id="signupSubmit" class="btn btn-green btn-enviar mt-3"><i class="bi bi-send" aria-hidden="true"></i>Enviar inscrição</button>
     </div>
   </form>
 
@@ -83,11 +90,12 @@
   </section>
 </main>
 
-<footer class="signup-footer">© PAWSAFE · Feito para proteger vidas</footer>
+<footer class="signup-footer">© PAWSAFE · Feito para proteger vidas · <a href="privacidade.html">Política de privacidade</a></footer>
 
 <script src="../js/tema.js"></script>
 <script src="../js/dados.js"></script>
 <script src="../js/utils.js"></script>
+<script src="../js/api.js"></script>
 <script src="../js/voluntario-cadastro.js"></script>
 </body>
 </html>

@@ -2,9 +2,9 @@
    Cadastro de adotantes (CPF, telefone, e-mail, endereço, residência, família e documentos)
    e acompanhamento do processo: Novo → Em análise → Aprovada → Concluída (ou Recusada/Cancelada).
 
-   Adotantes e documentos ficam no SERVIDOR (API /api/adotantes): qualquer pessoa da
-   equipe, em qualquer computador, abre os documentos depois de salvos. Os processos
-   de adoção ainda ficam no navegador (PawData) e apontam para o id do adotante.
+   Tudo fica no SERVIDOR (MySQL): adotantes e documentos em /api/adotantes e os
+   processos em /api/adocoes. As regras das etapas (o que precisa estar verificado,
+   o que acontece ao concluir) são conferidas pelo servidor.
 
    Depende de: Bootstrap 5, js/dados.js (PawData), js/utils.js (PawUtils), js/api.js e js/sidebar.js. */
 
@@ -14,9 +14,9 @@ const adoptionCode = (id) => PawUtils.code('ADO', id);
 const animalCode = (id) => PawUtils.code('PAW', id);
 
 // ================= Estado =================
-let animals = PawData.loadAnimals();
-let adopters = PawData.loadAdopters();
-let adoptions = PawData.loadAdoptions();
+let animals = [];
+let adopters = [];
+let adoptions = [];
 
 let currentView = 'processes';  // 'processes' | 'adopters'
 let stageFilter = 'Todas';
@@ -49,81 +49,17 @@ function notify(message) {
   toast.show();
 }
 
-// A ficha do animal já está no servidor: a adoção concluída muda o status lá e
-// entra no histórico clínico. (As adoções ainda ficam no navegador.)
-async function registrarAdocaoNoServidor(animal, adopter, processo) {
-  if (typeof Api === 'undefined') return;
-  try {
-    await Api.patch(`/animais/${animal.id}/status`, { status: 'Adotado' });
-    await Api.post(`/animais/${animal.id}/historico`, {
-      type: 'Adoção', date: today(), description: `Adotado por ${adopter.name}`.slice(0, 255),
-      vet: 'Equipe PAWSAFE', notes: `Processo ${adoptionCode(processo.id)}`
-    });
-  } catch (erro) {
-    notify(`A adoção foi concluída, mas a ficha do animal não foi atualizada no servidor: ${erro.message}`);
-  }
-}
+// ================= Servidor =================
+const erroDaApi = (erro) => {
+  const msg = PawUtils.erroApi(erro);
+  return erro?.campos ? `${msg} ${Object.values(erro.campos).join(' ')}` : msg;
+};
 
-// ================= Servidor (adotantes e documentos) =================
-const erroDaApi = (erro) => (erro.status === undefined
-  ? 'Sem conexão com o servidor. Verifique se o Apache e o MySQL do XAMPP estão ligados.'
-  : erro.campos ? `${erro.message} ${Object.values(erro.campos).join(' ')}` : erro.message);
-
-async function carregarAdotantes() {
-  let lista;
-  try {
-    lista = (await Api.get('/adotantes')).map(PawData.normalizeServerAdopter);
-  } catch (erro) {
-    if (erro.status !== 401) notify(`Adotantes: ${erroDaApi(erro)} Mostrando a última cópia deste computador.`);
-    return;
-  }
-  lista = await migrarAdotantesLocais(lista);
-  adopters = lista;
-  PawData.saveServerAdopters(adopters);
-  render();
-}
-
-// Antes, adotantes e documentos ficavam só no navegador. Na primeira vez que esta
-// tela abre com o servidor ligado, o que existir só aqui é enviado para lá, e os
-// processos passam a apontar para o id do servidor (nada se perde).
-async function migrarAdotantesLocais(servidor) {
-  const digitos = (cpf) => String(cpf || '').replace(/\D/g, '');
-  const novosIds = new Map();
-  let mudou = false;
-  for (const local of PawData.loadAdopters()) {
-    let remoto = servidor.find(s => digitos(s.cpf) === digitos(local.cpf));
-    try {
-      if (!remoto) {
-        const { id, documents, createdAt, ...dados } = local;
-        remoto = PawData.normalizeServerAdopter(await Api.post('/adotantes', { ...dados, consent: true }));
-        servidor.push(remoto);
-        mudou = true;
-      }
-      const antigos = (local.documents || []).filter(d => d.data && !d.id);
-      if (antigos.length && !remoto.documents.length) {
-        for (const doc of antigos.slice(0, MAX_DOCS)) {
-          Object.assign(remoto, PawData.normalizeServerAdopter(await Api.post(`/adotantes/${remoto.id}/documentos`, { name: doc.name, file: doc.data })));
-        }
-        mudou = true;
-      }
-    } catch (erro) {
-      notify(`Não foi possível enviar ao servidor o adotante ${local.name}: ${erroDaApi(erro)}`);
-      continue;
-    }
-    if (remoto.id !== local.id) novosIds.set(local.id, remoto.id);
-  }
-  if (novosIds.size) {
-    adoptions.forEach(o => { if (novosIds.has(o.adopterId)) o.adopterId = novosIds.get(o.adopterId); });
-    PawData.saveAdoptions(adoptions);
-  }
-  if (mudou) notify('Adotantes e documentos que estavam só neste computador foram enviados ao servidor.');
-  return servidor;
-}
-
-function saveAll() {
-  const ok = PawData.saveAnimals(animals) && PawData.saveAdopters(adopters) && PawData.saveAdoptions(adoptions);
-  if (!ok) notify('Não foi possível salvar. Os documentos podem estar grandes demais.');
-  return ok;
+// Troca (ou inclui) o processo devolvido pelo servidor na lista da tela.
+function applyAdoption(adoption) {
+  const index = adoptions.findIndex(o => o.id === adoption.id);
+  if (index === -1) adoptions.push(adoption); else adoptions[index] = adoption;
+  PawData.set('adoptions', adoptions);
 }
 
 // ================= CPF, telefone e idade =================
@@ -189,7 +125,7 @@ function processHtml(o) {
         ${PawUtils.animalPhoto(animal, 'process-photo', 'process-photo placeholder')}
         <div><strong>${escapeHtml(animal?.name ?? 'Animal removido')}</strong><small>${animalCode(o.animalId)} · ${adoptionCode(o.id)}</small></div>
       </div>
-      <div class="process-field"><small>Adotante</small><strong>${escapeHtml(adopter?.name ?? 'Adotante removido')}</strong></div>
+      <div class="process-field"><small>Adotante</small><strong>${escapeHtml(adopter?.name ?? (o.adopterShort || 'Adotante removido'))}</strong></div>
       <div class="process-field"><small>${isActive(o) ? 'Aberto em' : 'Encerrado em'}</small><strong>${formatDate(isActive(o) ? o.openedAt : o.closedAt)}</strong></div>
       <div class="process-field">
         <small>Verificação ${done}/${PawData.CHECKLIST.length}</small>
@@ -281,6 +217,7 @@ function openAdopterForm(adopter = null) {
   $('adopterTitle').textContent = adopter ? 'Ficha do adotante' : 'Cadastrar adotante';
   $('saveAdopterButton').innerHTML = `<i class="bi bi-check2 me-2"></i>${adopter ? 'Salvar alterações' : 'Cadastrar adotante'}`;
   $('deleteAdopter').classList.toggle('d-none', !adopter);
+  $('adopterPrivacy').classList.toggle('d-none', !adopter);
   adopterModal.show();
 }
 
@@ -403,7 +340,7 @@ $('adopterForm').addEventListener('submit', async (event) => {
   const adotante = PawData.normalizeServerAdopter(salvo);
   const i = adopters.findIndex(p => p.id === adotante.id);
   if (i === -1) adopters.push(adotante); else adopters[i] = adotante;
-  PawData.saveAdopters(adopters);
+  PawData.set('adopters', adopters);
   render();
 
   if (falhas.length) {
@@ -429,7 +366,7 @@ $('deleteAdopter').addEventListener('click', async () => {
     notify('Este adotante tem processos registrados e fica no histórico. Não é possível excluir.');
     return;
   }
-  if (!window.confirm(`Excluir o cadastro de ${adopter.name}?`)) return;
+  if (!window.confirm(`Excluir o cadastro de ${adopter.name}?\nOs dados pessoais e os documentos serão apagados (LGPD).`)) return;
   try {
     await Api.del(`/adotantes/${adopter.id}`);
   } catch (erro) {
@@ -437,10 +374,54 @@ $('deleteAdopter').addEventListener('click', async () => {
     return;
   }
   adopters = adopters.filter(p => p.id !== adopter.id);
-  PawData.saveAdopters(adopters);
+  PawData.set('adopters', adopters);
   adopterModal.hide();
   render();
   notify('Adotante excluído.');
+});
+
+// ================= Pedido do titular (LGPD) =================
+// Exportar: baixa um arquivo .json com tudo o que o sistema guarda da pessoa.
+$('exportAdopter').addEventListener('click', (e) => {
+  const adopter = findAdopter(Number($('adopterId').value));
+  if (!adopter) return;
+  PawUtils.gravando(e.currentTarget, async () => {
+    try {
+      const pacote = await Api.get(`/adotantes/${adopter.id}/dados-pessoais`);
+      PawUtils.baixarJson(`dados-pessoais-adotante-${adopter.id}.json`, pacote);
+      notify('Arquivo gerado. Entregue ao titular por um canal seguro.');
+    } catch (erro) {
+      notify(erroDaApi(erro));
+    }
+  });
+});
+
+// Anonimizar: apaga os dados pessoais e mantém só o histórico das adoções.
+$('anonymizeAdopter').addEventListener('click', (e) => {
+  const adopter = findAdopter(Number($('adopterId').value));
+  if (!adopter) return;
+  if (adoptions.some(o => o.adopterId === adopter.id && isActive(o))) {
+    notify('Há processo em andamento com este adotante. Conclua ou cancele antes de anonimizar.');
+    return;
+  }
+  if (!window.confirm(`Anonimizar o cadastro de ${adopter.name}?\nNome, CPF, contatos, endereço e documentos serão apagados e não podem ser recuperados. Os processos ficam no histórico como "Titular anonimizado".`)) return;
+  const nota = window.prompt('Observação para o registro (opcional): como o pedido chegou?', '');
+  if (nota === null) return;
+  PawUtils.gravando(e.currentTarget, async () => {
+    try {
+      await Api.post(`/adotantes/${adopter.id}/anonimizar`, { note: nota });
+      adoptions = await Api.get('/adocoes');
+    } catch (erro) {
+      notify(erroDaApi(erro));
+      return;
+    }
+    adopters = adopters.filter(p => p.id !== adopter.id);
+    PawData.set('adopters', adopters);
+    PawData.set('adoptions', adoptions);
+    adopterModal.hide();
+    render();
+    notify('Cadastro anonimizado. O pedido ficou registrado.');
+  });
 });
 
 // ================= Novo processo =================
@@ -481,21 +462,18 @@ $('adoptionForm').addEventListener('submit', (event) => {
     return;
   }
 
-  const adoption = {
-    id: PawUtils.nextId(adoptions),
-    animalId, adopterId,
-    stage: 'Novo',
-    openedAt: $('newDate').value,
-    closedAt: '',
-    checklist: Object.fromEntries(PawData.CHECKLIST.map(item => [item.key, false])),
-    log: [{ date: today(), stage: 'Novo', text: $('newNotes').value.trim() || 'Processo aberto.' }]
-  };
-  adoptions.push(adoption);
-  if (!saveAll()) { adoptions.pop(); return; }
-
-  adoptionModal.hide();
-  render();
-  notify(`Processo ${adoptionCode(adoption.id)} aberto.`);
+  const data = { animalId, adopterId, openedAt: $('newDate').value, note: $('newNotes').value.trim() };
+  PawUtils.gravando(event.submitter, async () => {
+    try {
+      const adoption = await Api.post('/adocoes', data);
+      applyAdoption(adoption);
+      adoptionModal.hide();
+      render();
+      notify(`Processo ${adoptionCode(adoption.id)} aberto.`);
+    } catch (erro) {
+      notify(erroDaApi(erro));
+    }
+  });
 });
 
 // ================= Ficha do processo =================
@@ -515,12 +493,6 @@ const ACTIONS = {
     { to: 'Concluída', label: 'Concluir adoção', icon: 'bi-house-heart', style: 'btn-green', requires: ['term'] },
     { to: 'Cancelada', label: 'Cancelar', icon: 'bi-slash-circle', style: 'btn-outline-green', needsNote: true }
   ]
-};
-
-const DEFAULT_LOG = {
-  'Em análise': 'Análise iniciada.',
-  'Aprovada': 'Adoção aprovada pela equipe.',
-  'Concluída': 'Animal entregue ao adotante.'
 };
 
 const STEPS = ['Novo', 'Em análise', 'Aprovada', 'Concluída'];
@@ -560,7 +532,7 @@ function renderProcess() {
       <div class="summary-avatar"><i class="bi bi-person"></i></div>
       <div>
         <small>Adotante</small>
-        <strong>${escapeHtml(adopter?.name ?? 'Adotante removido')}</strong>
+        <strong>${escapeHtml(adopter?.name ?? (o.adopterShort || 'Adotante removido'))}</strong>
         ${adopter ? `
           <p>${escapeHtml(adopter.phone)} · ${escapeHtml(adopter.email)}</p>
           <p>${escapeHtml(adopter.housingType)} (${escapeHtml(adopter.ownership)}) · ${plural(adopter.residents, 'morador', 'moradores')}${adopter.hasYard ? ' · quintal' : ''}${adopter.hasChildren ? ' · crianças' : ''}</p>
@@ -612,7 +584,7 @@ function renderProcess() {
     </div>`).join('');
 }
 
-function changeStage(to) {
+function changeStage(to, button) {
   const o = findAdoption(openProcessId);
   const action = (ACTIONS[o.stage] ?? []).find(a => a.to === to);
   if (!action) return;
@@ -629,37 +601,24 @@ function changeStage(to) {
   const adopter = findAdopter(o.adopterId);
   if (to === 'Concluída' && !window.confirm(`Concluir a adoção de ${animal.name} por ${adopter.name}?\nO animal passará para o status "Adotado".`)) return;
 
-  const backup = JSON.stringify({ animals, adoptions });
-  o.stage = to;
-  if (!isActive(o)) o.closedAt = today();
-  o.log.unshift({ date: today(), stage: to, text: note || DEFAULT_LOG[to] });
-
-  if (to === 'Concluída') {
-    // O animal sai da lista de adoção e ganha o registro no histórico dele.
-    animal.status = 'Adotado';
-    animal.history.unshift({
-      type: 'Adoção', date: today(), description: `Adotado por ${adopter.name}`,
-      vet: 'Equipe PAWSAFE', notes: `Processo ${adoptionCode(o.id)}`
-    });
-    // Outros interessados no mesmo animal são encerrados automaticamente.
-    adoptions
-      .filter(other => other.id !== o.id && other.animalId === o.animalId && isActive(other))
-      .forEach(other => {
-        other.stage = 'Cancelada';
-        other.closedAt = today();
-        other.log.unshift({ date: today(), stage: 'Cancelada', text: `Animal adotado no processo ${adoptionCode(o.id)}.` });
-      });
-  }
-
-  if (!saveAll()) {
-    ({ animals, adoptions } = JSON.parse(backup));
-    return;
-  }
-  if (to === 'Concluída') registrarAdocaoNoServidor(animal, adopter, o);
-  $('stageNote').value = '';
-  render();
-  renderProcess();
-  notify(to === 'Concluída' ? `Adoção concluída! ${animal.name} agora está com ${adopter.name}.` : `Processo movido para "${to}".`);
+  // Ao concluir, o servidor (numa transação só) muda o animal para "Adotado", registra
+  // no histórico dele e cancela os outros processos do mesmo animal. Devolve a lista toda.
+  PawUtils.gravando(button, async () => {
+    try {
+      adoptions = await Api.post(`/adocoes/${o.id}/etapa`, { to, note });
+      PawData.set('adoptions', adoptions);
+      if (to === 'Concluída') {
+        animal.status = 'Adotado';
+        PawData.set('animals', animals);
+      }
+      $('stageNote').value = '';
+      render();
+      renderProcess();
+      notify(to === 'Concluída' ? `Adoção concluída! ${animal.name} agora está com ${adopter.name}.` : `Processo movido para "${to}".`);
+    } catch (erro) {
+      notify(erroDaApi(erro));
+    }
+  });
 }
 
 // Marcar/desmarcar item da verificação também fica registrado no histórico.
@@ -667,11 +626,16 @@ $('processChecklist').addEventListener('change', (event) => {
   const key = event.target.dataset.check;
   const o = findAdoption(openProcessId);
   if (!key || !o) return;
-  o.checklist[key] = event.target.checked;
-  o.log.unshift({ date: today(), stage: o.stage, text: `${event.target.checked ? 'Concluído' : 'Desmarcado'}: ${checklistLabel(key)}.` });
-  saveAll();
-  render();
-  renderProcess();
+  const caixa = event.target;
+  PawUtils.gravando(caixa, async () => {
+    try {
+      applyAdoption(await Api.patch(`/adocoes/${o.id}/verificacao`, { key, done: caixa.checked }));
+    } catch (erro) {
+      notify(erroDaApi(erro));
+    }
+    render();
+    renderProcess();
+  });
 });
 
 $('stageNote').addEventListener('input', () => $('stageNote').classList.remove('is-invalid'));
@@ -695,7 +659,7 @@ document.addEventListener('click', (event) => {
     }
   }
   else if (d.docCancel !== undefined) { docsNovos.splice(Number(d.docCancel), 1); renderDocs(); }
-  else if (d.action) changeStage(d.action);
+  else if (d.action) changeStage(d.action, target);
   else if (d.adopterFromProcess) {
     const adopter = findAdopter(Number(d.adopterFromProcess));
     $('processModal').addEventListener('hidden.bs.modal', () => openAdopterForm(adopter), { once: true });
@@ -708,10 +672,14 @@ $('adopterSearch').addEventListener('input', renderAdopters);
 $('addAdopter').addEventListener('click', () => openAdopterForm());
 $('addAdoption').addEventListener('click', () => openAdoptionForm());
 
-render();
+// ================= Início: busca os dados no servidor e monta a tela =================
+PawData.iniciar(['animals', 'adopters', 'adoptions'], () => {
+  animals = PawData.loadAnimals();
+  adopters = PawData.loadAdopters();
+  adoptions = PawData.loadAdoptions();
+  render();
 
-// Link direto para um processo (usado pelo dashboard): adocoes.html?processo=2
-const linkedId = Number(new URLSearchParams(window.location.search).get('processo'));
-if (findAdoption(linkedId)) openProcess(linkedId);
-
-carregarAdotantes(); // atualiza com o servidor (e envia o que estava só neste computador)
+  // Link direto para um processo (usado pelo dashboard): adocoes.html?processo=2
+  const linkedId = Number(new URLSearchParams(window.location.search).get('processo'));
+  if (findAdoption(linkedId)) openProcess(linkedId);
+});

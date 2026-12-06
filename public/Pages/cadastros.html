@@ -5,13 +5,16 @@
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <meta name="theme-color" content="#244438">
   <script>
-    /* Aplica o tema salvo antes de desenhar a página (evita piscar o tema claro). */
+    /* Tema do sistema operacional antes de desenhar a página (evita piscar).
+       A tela fica oculta até o servidor confirmar a sessão e enviar os dados
+       (js/auth.js e js/dados.js); o tema escolhido pelo usuário vem junto.
+       Nada é lido do navegador. */
     try {
-      const t = localStorage.getItem('tema');
-      const escuro = t ? t === 'escuro' : matchMedia('(prefers-color-scheme: dark)').matches;
+      const escuro = matchMedia('(prefers-color-scheme: dark)').matches;
       document.documentElement.classList.toggle('dark', escuro);
       document.documentElement.setAttribute('data-bs-theme', escuro ? 'dark' : 'light');
     } catch (e) {}
+    document.documentElement.classList.add('pawsafe-carregando');
   </script>
   <link rel="icon" type="image/svg+xml" href="../Img/pata.svg">
   <title>PAWSAFE | Cadastros</title>
@@ -32,7 +35,7 @@
     <div class="topbar-title">
       <div class="eyebrow">Dados de apoio</div>
       <h1>Cadastros</h1>
-      <p class="page-subtitle">Usuários do sistema, veterinários e contribuintes usados pelos módulos de Animais, Financeiro e Relatório.</p>
+      <p class="page-subtitle">Usuários do sistema, veterinários e contribuintes usados pelos módulos de Animais, Financeiro e Relatório, e os pedidos de privacidade (LGPD).</p>
     </div>
   </header>
 
@@ -57,6 +60,13 @@
       <p>Doadores frequentes e fornecedores (pessoa física ou jurídica), para selecionar em doações e despesas.</p>
       <button type="button" class="btn btn-green align-self-start" id="openContributors"><i class="bi bi-gear me-2"></i>Gerenciar contribuintes</button>
     </article>
+
+    <article class="registry-card" data-requer="titulares.gerenciar">
+      <i class="bi bi-shield-check registry-card-icon"></i>
+      <h2>Privacidade (LGPD)</h2>
+      <p>Pedidos dos titulares já atendidos (cópia dos dados e anonimização) e a <a href="privacidade.html" target="_blank" rel="noopener">política de privacidade</a> pública.</p>
+      <button type="button" class="btn btn-green align-self-start" id="openLgpd"><i class="bi bi-list-check me-2"></i>Ver pedidos atendidos</button>
+    </article>
   </section>
 </main>
 
@@ -70,10 +80,14 @@
 <script src="../js/veterinarios.js"></script>
 <script src="../js/contribuintes.js"></script>
 <script src="../js/usuarios.js"></script>
+<script src="../js/lgpd.js"></script>
 <script>
   document.getElementById('openUsers').addEventListener('click', () => PawUsers.open());
   document.getElementById('openVets').addEventListener('click', () => PawVets.open());
   document.getElementById('openContributors').addEventListener('click', () => PawContributors.open());
+  document.getElementById('openLgpd').addEventListener('click', () => PawLgpd.open());
+  // Mostra a tela depois de confirmar a sessão (as listas abrem sob demanda, ao clicar).
+  PawData.iniciar([], () => {});
 </script>
 </body>
 </html>
