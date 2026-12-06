@@ -10,19 +10,13 @@ use Core\Session;
 /**
  * Barra a requisição se o perfil do usuário logado não tiver a permissão.
  *
- * Uso nas rotas (os itens seguintes são as permissões aceitas):
+ * Uso nas rotas (o segundo item é a permissão exigida):
  *   $r->post('/api/animais', [...], [[ExigirPermissao::class, 'animais.cadastrar']]);
- * Com mais de uma permissão, basta o perfil ter QUALQUER uma delas:
- *   [[ExigirPermissao::class, 'pagina.resgates', 'pagina.relatorios']]
  */
 final class ExigirPermissao implements Middleware
 {
-    /** @var string[] */
-    private array $permissoes;
-
-    public function __construct(string ...$permissoes)
+    public function __construct(private string $permissao)
     {
-        $this->permissoes = $permissoes;
     }
 
     public function tratar(Request $req): void
@@ -31,9 +25,7 @@ final class ExigirPermissao implements Middleware
         if (!$usuario) {
             Response::erro('Sessão expirada ou acesso não autorizado. Faça login novamente.', 401);
         }
-        $perfil = $usuario['perfil'] ?? null;
-        $temAlguma = array_filter($this->permissoes, fn (string $p): bool => Permissoes::pode($perfil, $p));
-        if ($temAlguma === []) {
+        if (!Permissoes::pode($usuario['perfil'] ?? null, $this->permissao)) {
             Response::erro('Seu perfil não tem permissão para esta ação.', 403);
         }
     }

@@ -7,7 +7,6 @@ use Core\Database;
 use Core\Validator;
 use Models\Animal;
 use Models\RegistroClinico;
-use Models\Resgate;
 use Models\Veterinario;
 
 /**
@@ -30,14 +29,12 @@ final class AnimalController extends Controller
 {
     private Animal $animais;
     private RegistroClinico $registros;
-    private Resgate $resgates;
 
     public function __construct()
     {
         parent::__construct();
         $this->animais = new Animal();
         $this->registros = new RegistroClinico();
-        $this->resgates = new Resgate();
     }
 
     private function usuarioId(): ?int
@@ -73,9 +70,8 @@ final class AnimalController extends Controller
     {
         $dados = $this->req->todos();
         $this->validar($dados);
-        $resgate = $this->resgateDeOrigem($dados['rescueId'] ?? null);
 
-        $id = Database::transacao(function () use ($dados, $resgate): int {
+        $id = Database::transacao(function () use ($dados): int {
             $id = $this->animais->criar($this->animais->doApi($dados));
             $this->gravarFoto($id, null, $dados);
 
@@ -90,21 +86,16 @@ final class AnimalController extends Controller
                     'peso' => $dados['weight'], 'data' => $dados['arrival'] ?: $hoje, 'nota' => 'Peso inicial',
                 ], $uid);
             }
-            // Cadastro vindo de um resgate: liga o animal à ocorrência e registra
-            // a origem nos dois históricos (tudo na mesma transação).
-            if ($resgate) {
-                $codigo = sprintf('RES-%04d', $resgate['id']);
+            // Cadastro vindo de um resgate: registra a origem no histórico.
+            $resgate = $dados['rescue'] ?? null;
+            if (is_array($resgate) && !empty($resgate['code'])) {
                 $this->registros->inserir('historico', $id, [
                     'tipo' => 'Resgate',
-                    'data' => $resgate['data'],
-                    'descricao' => mb_substr("Resgate {$codigo} — {$resgate['bairro']}", 0, 255),
-                    'veterinario' => mb_substr((string) $resgate['responsavel_nome'], 0, 120) ?: null,
-                    'observacoes' => mb_substr((string) $resgate['descricao'], 0, 2000) ?: null,
+                    'data' => $this->dataValidaOuHoje($resgate['date'] ?? ''),
+                    'descricao' => mb_substr('Resgate ' . $resgate['code'] . ' — ' . ($resgate['district'] ?? ''), 0, 255),
+                    'veterinario' => mb_substr((string) ($resgate['responsible'] ?? ''), 0, 120) ?: null,
+                    'observacoes' => mb_substr((string) ($resgate['description'] ?? ''), 0, 2000) ?: null,
                 ], $uid);
-                $this->resgates->ligarAnimal((int) $resgate['id'], $id);
-                $nome = mb_substr(trim((string) ($dados['name'] ?? '')), 0, 80);
-                $this->resgates->registrarNoHistorico((int) $resgate['id'], $resgate['etapa'],
-                    sprintf('Animal %s (PAW-%04d) cadastrado.', $nome, $id), $uid);
             }
             return $id;
         });
@@ -307,23 +298,10 @@ final class AnimalController extends Controller
         $this->animais->atualizar($id, ['foto' => $novo]);
     }
 
-    /**
-     * Resgate de onde o animal veio (cadastro aberto pela ficha do resgate).
-     * Precisa existir e não pode ter terminado "Sem sucesso".
-     */
-    private function resgateDeOrigem(mixed $resgateId): ?array
+    private function dataValidaOuHoje(string $data): string
     {
-        if ($resgateId === null || $resgateId === '') {
-            return null;
-        }
-        $resgate = $this->resgates->umComResponsavel((int) $resgateId);
-        if (!$resgate) {
-            $this->erro('Resgate de origem não encontrado.', 422, ['rescueId' => 'Resgate inválido.']);
-        }
-        if ($resgate['etapa'] === 'Sem sucesso') {
-            $this->erro('Este resgate terminou sem sucesso: não há animal para cadastrar.', 422);
-        }
-        return $resgate;
+        $d = \DateTime::createFromFormat('Y-m-d', $data);
+        return $d && $d->format('Y-m-d') === $data ? $data : date('Y-m-d');
     }
 
     /**

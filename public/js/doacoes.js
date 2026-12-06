@@ -4,9 +4,7 @@
    O saldo é calculado em js/financeiro.js (PawFinance) e se atualiza sozinho a cada despesa.
    Aba Resumo: fôlego de caixa, fluxo mensal, orçamento por categoria, custo por animal,
    maiores doadores e exportação da prestação de contas.
-   Os lançamentos ficam no MySQL (/api/doacoes, /api/despesas, /api/financeiro/*);
-   o servidor confere o tipo de doação que cada perfil pode registrar.
-   Depende de: Bootstrap 5, Chart.js, js/api.js, js/dados.js (PawData), js/utils.js (PawUtils),
+   Depende de: Bootstrap 5, Chart.js, js/dados.js (PawData), js/utils.js (PawUtils),
    js/financeiro.js (PawFinance) e js/sidebar.js. */
 
 const $ = (id) => document.getElementById(id);
@@ -14,11 +12,11 @@ const { today, formatDate, escapeHtml, plural, money } = PawUtils;
 const F = PawFinance;
 
 // ================= Estado =================
-let donations = [];
-let expenses = [];
-let budgets = {};
-let opening = { amount: 0, date: '' };
-let animals = [];
+let donations = PawData.loadDonations();
+let expenses = PawData.loadExpenses();
+let budgets = PawData.loadBudgets();
+let opening = PawData.loadOpening();
+const animals = PawData.loadAnimals();
 let view = 'summary'; // 'summary' | 'donations' | 'expenses'
 let month = F.monthKey(today());
 let balanceChange = null; // { before, after } — destaque no card de Saldo após uma despesa
@@ -268,11 +266,11 @@ function renderMonthOptions() {
 // ================= Perfil =================
 // Caixa (doações em dinheiro, despesas, saldo, orçamento): administrador e financeiro.
 // Doações materiais: administrador e equipe. A regra está em app/Core/Permissoes.php.
-// O perfil só é conhecido depois que a sessão é confirmada (PawData.iniciar, no fim do arquivo).
 const podePerfil = (permissao) => typeof PawAuth === 'undefined' || PawAuth.pode(permissao);
-let veFinanceiro = false;
-let podeMaterial = false;
+const veFinanceiro = podePerfil('financeiro.gerenciar');
+const podeMaterial = podePerfil('doacoes.material');
 const podeTipo = (type) => (type === 'Financeira' ? veFinanceiro : podeMaterial);
+const tiposPermitidos = PawData.DONATION_TYPES.filter(podeTipo);
 // Quem não cuida do caixa não vê as doações em dinheiro (nem os valores).
 const visibleDonations = () => donations.filter(d => veFinanceiro || d.type !== 'Financeira');
 
@@ -358,7 +356,7 @@ function openDonation(d = null) {
   $('dDate').value = d?.date ?? today();
   $('dOrigin').value = d?.origin ?? 'Pessoa física';
   $('dDonor').value = d?.donor ?? '';
-  $('dType').value = d?.type ?? PawData.DONATION_TYPES.find(podeTipo);
+  $('dType').value = d?.type ?? tiposPermitidos[0];
   $('dAmount').value = d?.amount ?? '';
   $('dMethod').value = d?.method || 'PIX';
   $('dItem').value = d?.item ?? '';
@@ -372,12 +370,6 @@ function openDonation(d = null) {
   $('saveDonationButton').innerHTML = `<i class="bi bi-check2 me-2"></i>${d ? 'Salvar alterações' : 'Registrar doação'}`;
   $('deleteDonation').classList.toggle('d-none', !d);
   donationModal.show();
-}
-
-// Troca (ou inclui) o lançamento devolvido pelo servidor.
-function applyItem(list, item) {
-  const index = list.findIndex(x => x.id === item.id);
-  if (index === -1) list.push(item); else list[index] = item;
 }
 
 $('donationForm').addEventListener('submit', (event) => {
@@ -403,22 +395,16 @@ $('donationForm').addEventListener('submit', (event) => {
     notes: $('dNotes').value.trim()
   };
 
-  PawUtils.gravando($('saveDonationButton'), async () => {
-    try {
-      applyItem(donations, existing
-        ? await Api.put(`/doacoes/${existing.id}`, data)
-        : await Api.post('/doacoes', data));
-    } catch (erro) {
-      return notify(PawUtils.erroApi(erro));
-    }
-    PawData.set('donations', donations);
-    const after = highlightBalance(before);
-    donationModal.hide();
-    renderMonthOptions();
-    setView('donations');
-    notify(existing ? 'Doação atualizada.' : `Doação registrada${financial ? `: ${money(data.amount)}` : ''}.`,
-      before !== after ? `Saldo: ${money(before)} → ${money(after)}` : '');
-  });
+  if (existing) Object.assign(existing, data);
+  else donations.push({ id: PawUtils.nextId(donations), ...data });
+  if (!PawData.saveDonations(donations)) return notify('Não foi possível salvar.');
+
+  const after = highlightBalance(before);
+  donationModal.hide();
+  renderMonthOptions();
+  setView('donations');
+  notify(existing ? 'Doação atualizada.' : `Doação registrada${financial ? `: ${money(data.amount)}` : ''}.`,
+    before !== after ? `Saldo: ${money(before)} → ${money(after)}` : '');
 });
 
 $('deleteDonation').addEventListener('click', () => {
@@ -427,19 +413,12 @@ $('deleteDonation').addEventListener('click', () => {
   if (!alvo || !podeTipo(alvo.type)) return notify('Seu perfil não pode excluir este tipo de doação.');
   if (!window.confirm('Excluir esta doação? O total doado e o saldo serão recalculados.')) return;
   const before = F.totals(donations, expenses, opening).balance;
-  PawUtils.gravando($('deleteDonation'), async () => {
-    try {
-      await Api.del(`/doacoes/${id}`);
-    } catch (erro) {
-      return notify(PawUtils.erroApi(erro));
-    }
-    donations = donations.filter(d => d.id !== id);
-    PawData.set('donations', donations);
-    const after = highlightBalance(before);
-    donationModal.hide();
-    render();
-    notify('Doação excluída.', before !== after ? `Saldo: ${money(before)} → ${money(after)}` : '');
-  });
+  donations = donations.filter(d => d.id !== id);
+  PawData.saveDonations(donations);
+  const after = highlightBalance(before);
+  donationModal.hide();
+  render();
+  notify('Doação excluída.', before !== after ? `Saldo: ${money(before)} → ${money(after)}` : '');
 });
 
 // ================= Despesa =================
@@ -512,47 +491,33 @@ $('expenseForm').addEventListener('submit', (event) => {
   // Aviso (não bloqueio): a organização pode ter recursos fora do sistema.
   if (after < 0 && !window.confirm(`Com esta despesa o saldo fica negativo (${money(after)}). Registrar mesmo assim?`)) return;
 
-  PawUtils.gravando($('saveExpenseButton'), async () => {
-    try {
-      applyItem(expenses, existing
-        ? await Api.put(`/despesas/${existing.id}`, data)
-        : await Api.post('/despesas', data));
-    } catch (erro) {
-      return notify(PawUtils.erroApi(erro));
-    }
-    PawData.set('expenses', expenses);
+  if (existing) Object.assign(existing, data);
+  else expenses.push({ id: PawUtils.nextId(expenses), ...data });
+  if (!PawData.saveExpenses(expenses)) return notify('Não foi possível salvar.');
 
-    // Atualização automática do saldo: recalcula a partir dos lançamentos e destaca a mudança
-    highlightBalance(before);
-    expenseModal.hide();
-    renderMonthOptions();
-    setView('expenses');
+  // Atualização automática do saldo: recalcula a partir dos lançamentos e destaca a mudança
+  highlightBalance(before);
+  expenseModal.hide();
+  renderMonthOptions();
+  setView('expenses');
 
-    const budgetAlert = budget.level === 'over'
-      ? ` · Orçamento de ${budget.category} estourado em ${F.monthLabel(expenseMonth)} (${percent(budget.ratio)})`
-      : budget.level === 'warning' ? ` · ${budget.category} já usou ${percent(budget.ratio)} do orçamento de ${F.monthLabel(expenseMonth)}` : '';
-    notify(existing ? 'Despesa atualizada.' : `Despesa registrada: ${money(data.amount)}.`,
-      `Saldo: ${money(before)} → ${money(after)}${budgetAlert}`);
-  });
+  const budgetAlert = budget.level === 'over'
+    ? ` · Orçamento de ${budget.category} estourado em ${F.monthLabel(expenseMonth)} (${percent(budget.ratio)})`
+    : budget.level === 'warning' ? ` · ${budget.category} já usou ${percent(budget.ratio)} do orçamento de ${F.monthLabel(expenseMonth)}` : '';
+  notify(existing ? 'Despesa atualizada.' : `Despesa registrada: ${money(data.amount)}.`,
+    `Saldo: ${money(before)} → ${money(after)}${budgetAlert}`);
 });
 
 $('deleteExpense').addEventListener('click', () => {
   const id = Number($('expenseId').value);
   if (!window.confirm('Excluir esta despesa? O saldo será recalculado.')) return;
   const before = F.totals(donations, expenses, opening).balance;
-  PawUtils.gravando($('deleteExpense'), async () => {
-    try {
-      await Api.del(`/despesas/${id}`);
-    } catch (erro) {
-      return notify(PawUtils.erroApi(erro));
-    }
-    expenses = expenses.filter(e => e.id !== id);
-    PawData.set('expenses', expenses);
-    const after = highlightBalance(before);
-    expenseModal.hide();
-    render();
-    notify('Despesa excluída.', `Saldo: ${money(before)} → ${money(after)}`);
-  });
+  expenses = expenses.filter(e => e.id !== id);
+  PawData.saveExpenses(expenses);
+  const after = highlightBalance(before);
+  expenseModal.hide();
+  render();
+  notify('Despesa excluída.', `Saldo: ${money(before)} → ${money(after)}`);
 });
 
 ['eAmount', 'eCategory', 'eDate'].forEach(id => $(id).addEventListener('input', updateExpensePreview));
@@ -571,23 +536,13 @@ function openSettings() {
 $('settingsForm').addEventListener('submit', (event) => {
   event.preventDefault();
   const before = F.totals(donations, expenses, opening).balance;
-  const novos = {
-    opening: { amount: Number($('openingAmount').value) || 0, date: $('openingDate').value },
-    budgets: Object.fromEntries([...$('budgetFields').querySelectorAll('input')].map(i => [i.dataset.category, Number(i.value) || 0]))
-  };
-  PawUtils.gravando(event.submitter, async () => {
-    try {
-      ({ opening, budgets } = await Api.put('/financeiro/ajustes', novos));
-    } catch (erro) {
-      return notify(PawUtils.erroApi(erro));
-    }
-    PawData.set('opening', opening);
-    PawData.set('budgets', budgets);
-    const after = highlightBalance(before);
-    settingsModal.hide();
-    render();
-    notify('Orçamento e saldo inicial salvos.', before !== after ? `Saldo: ${money(before)} → ${money(after)}` : '');
-  });
+  opening = { amount: Number($('openingAmount').value) || 0, date: $('openingDate').value };
+  budgets = Object.fromEntries([...$('budgetFields').querySelectorAll('input')].map(i => [i.dataset.category, Number(i.value) || 0]));
+  if (!PawData.saveOpening(opening) || !PawData.saveBudgets(budgets)) return notify('Não foi possível salvar.');
+  const after = highlightBalance(before);
+  settingsModal.hide();
+  render();
+  notify('Orçamento e saldo inicial salvos.', before !== after ? `Saldo: ${money(before)} → ${money(after)}` : '');
 });
 
 // ================= Prestação de contas =================
@@ -600,6 +555,21 @@ function exportCsv() {
   setTimeout(() => URL.revokeObjectURL(link.href), 1000);
   notify(`Prestação de contas de ${F.monthName(month)} exportada.`, 'Abra no Excel ou no Google Planilhas.');
 }
+
+// ================= Sincronização entre abas =================
+// Se outra aba (ou outra pessoa no mesmo navegador) registrar uma despesa, este saldo também muda.
+const FINANCE_KEYS = [PawData.KEYS.donations, PawData.KEYS.expenses, PawData.KEYS.budgets, PawData.KEYS.opening];
+window.addEventListener('storage', (event) => {
+  if (!FINANCE_KEYS.includes(event.key)) return;
+  const before = F.totals(donations, expenses, opening).balance;
+  donations = PawData.loadDonations();
+  expenses = PawData.loadExpenses();
+  budgets = PawData.loadBudgets();
+  opening = PawData.loadOpening();
+  highlightBalance(before);
+  renderMonthOptions();
+  render();
+});
 
 // ================= Eventos =================
 document.addEventListener('click', (event) => {
@@ -620,38 +590,21 @@ $('addExpense').addEventListener('click', () => openExpense());
 $('openSettings').addEventListener('click', openSettings);
 $('exportCsv').addEventListener('click', exportCsv);
 
-// ================= Início: busca os dados no servidor e monta a tela =================
+// Opções vindas de dados.js
 const options = (list) => list.map(item => `<option>${item}</option>`).join('');
+if (veFinanceiro) $('typeFilter').innerHTML += options(PawData.DONATION_TYPES);
+else $('typeFilter').innerHTML = '<option value="">Doações materiais</option>';
+$('originFilter').innerHTML += options(PawData.ORIGINS);
+$('categoryFilter').innerHTML += options(PawData.EXPENSE_CATEGORIES);
+$('dOrigin').innerHTML = options(PawData.ORIGINS);
+$('dType').innerHTML = options(tiposPermitidos);
+$('dMethod').innerHTML = options(PawData.PAYMENT_METHODS);
+$('dUnit').innerHTML = options(PawData.UNITS);
+$('eCategory').innerHTML = options(PawData.EXPENSE_CATEGORIES);
+$('eAnimal').innerHTML = '<option value="">Nenhum (despesa geral)</option>' + [...animals]
+  .sort((a, b) => a.name.localeCompare(b.name, 'pt-BR'))
+  .map(a => `<option value="${a.id}">${escapeHtml(a.name)} — ${escapeHtml(a.species)}</option>`).join('');
 
-PawData.iniciar(() => {
-  // Só pede o que o perfil pode ver (o resto o servidor recusaria).
-  const nomes = ['donations', 'animals'];
-  if (PawAuth.pode('financeiro.gerenciar')) nomes.push('expenses', 'budgets', 'opening');
-  return nomes;
-}, () => {
-  veFinanceiro = podePerfil('financeiro.gerenciar');
-  podeMaterial = podePerfil('doacoes.material');
-  donations = PawData.loadDonations();
-  expenses = PawData.loadExpenses();
-  budgets = PawData.loadBudgets();
-  opening = PawData.loadOpening();
-  animals = PawData.loadAnimals();
-
-  // Opções vindas de dados.js
-    if (veFinanceiro) $('typeFilter').innerHTML += options(PawData.DONATION_TYPES);
-  else $('typeFilter').innerHTML = '<option value="">Doações materiais</option>';
-  $('originFilter').innerHTML += options(PawData.ORIGINS);
-  $('categoryFilter').innerHTML += options(PawData.EXPENSE_CATEGORIES);
-  $('dOrigin').innerHTML = options(PawData.ORIGINS);
-  $('dType').innerHTML = options(PawData.DONATION_TYPES.filter(podeTipo));
-  $('dMethod').innerHTML = options(PawData.PAYMENT_METHODS);
-  $('dUnit').innerHTML = options(PawData.UNITS);
-  $('eCategory').innerHTML = options(PawData.EXPENSE_CATEGORIES);
-  $('eAnimal').innerHTML = '<option value="">Nenhum (despesa geral)</option>' + [...animals]
-    .sort((a, b) => a.name.localeCompare(b.name, 'pt-BR'))
-    .map(a => `<option value="${a.id}">${escapeHtml(a.name)} — ${escapeHtml(a.species)}</option>`).join('');
-
-  renderMonthOptions();
-  // Quem não cuida do caixa (perfil equipe) só registra doações materiais: abre direto nessa aba.
-  setView(veFinanceiro ? 'summary' : 'donations');
-});
+renderMonthOptions();
+// Quem não cuida do caixa (perfil equipe) só registra doações materiais: abre direto nessa aba.
+setView(veFinanceiro ? 'summary' : 'donations');

@@ -15,9 +15,6 @@ use PDOException;
  * A chave da linha é o sha256 de IP + e-mail, então a tabela não guarda dados
  * pessoais em texto. As contas de tempo usam o relógio do MySQL (NOW()).
  *
- * Também limita as inscrições do formulário público de voluntários: nesse
- * caso o "e-mail" é a palavra fixa "inscricao-voluntario" e cada inscrição conta.
- *
  * Se a tabela ainda não existir (banco criado antes desta versão, sem importar
  * o schema.sql de novo), o limite fica desligado e o login segue normal.
  */
@@ -30,7 +27,7 @@ final class TentativaLogin extends Model
     protected string $chave = 'chave';
 
     /** Segundos que faltam para liberar (0 = liberado). */
-    public function segundosBloqueado(string $ip, string $email, int $maximo = self::MAXIMO): int
+    public function segundosBloqueado(string $ip, string $email): int
     {
         try {
             $stmt = $this->db()->prepare(
@@ -43,7 +40,7 @@ final class TentativaLogin extends Model
             $this->avisar($e);
             return 0;
         }
-        if (!$linha || (int) $linha['erros'] < $maximo) {
+        if (!$linha || (int) $linha['erros'] < self::MAXIMO) {
             return 0;
         }
         return max(0, (int) $linha['resta']);

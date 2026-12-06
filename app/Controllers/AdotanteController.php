@@ -4,7 +4,6 @@ namespace Controllers;
 
 use Core\Config;
 use Core\Controller;
-use Core\Database;
 use Core\Documento;
 use Core\Validator;
 use Models\Adotante;
@@ -17,14 +16,13 @@ use Models\Adotante;
  *   GET    /api/adotantes/{id}                     show
  *   POST   /api/adotantes                          store
  *   PUT    /api/adotantes/{id}                     update
- *   DELETE /api/adotantes/{id}                     destroy           (sai da lista já anonimizado)
+ *   DELETE /api/adotantes/{id}                     destroy           (exclusão lógica)
  *   POST   /api/adotantes/{id}/documentos          enviarDocumento   { name, file: dataURL }
  *   GET    /api/adotantes/{id}/documentos/{doc}    documento         abre o arquivo no navegador
  *   DELETE /api/adotantes/{id}/documentos/{doc}    removerDocumento  (fica guardado com quem removeu)
  *
- * Adotante com processo de adoção não pode ser excluído (fica no histórico):
- * a regra é conferida aqui, no destroy. Para atender um pedido de eliminação
- * de quem tem histórico, a coordenação usa a anonimização (TitularController).
+ * Os processos de adoção ainda ficam no navegador; por isso a regra "adotante
+ * com processo não pode ser excluído" é conferida na tela de Adoções.
  */
 final class AdotanteController extends Controller
 {
@@ -89,14 +87,7 @@ final class AdotanteController extends Controller
     public function destroy(string $id): void
     {
         $this->adotanteOu404($id);
-        // Quem tem processo de adoção fica no histórico.
-        if ((new \Models\Adocao())->processosDoAdotante((int) $id) > 0) {
-            $this->erro('Este adotante tem processos registrados e fica no histórico. Não é possível excluir.', 422);
-        }
-        // Sem histórico, não há por que guardar os dados pessoais (LGPD): o
-        // cadastro sai da lista já anonimizado e os documentos são apagados.
-        $arquivos = Database::transacao(fn (): array => $this->adotantes->anonimizar((int) $id, $this->usuarioId()));
-        Adotante::apagarArquivos($arquivos);
+        $this->adotantes->excluir((int) $id, $this->usuarioId());
         $this->ok(['removido' => (int) $id]);
     }
 

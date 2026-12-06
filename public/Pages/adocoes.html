@@ -5,16 +5,13 @@
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <meta name="theme-color" content="#244438">
   <script>
-    /* Tema do sistema operacional antes de desenhar a página (evita piscar).
-       A tela fica oculta até o servidor confirmar a sessão e enviar os dados
-       (js/auth.js e js/dados.js); o tema escolhido pelo usuário vem junto.
-       Nada é lido do navegador. */
+    /* Aplica o tema salvo antes de desenhar a página (evita piscar o tema claro). */
     try {
-      const escuro = matchMedia('(prefers-color-scheme: dark)').matches;
+      const t = localStorage.getItem('tema');
+      const escuro = t ? t === 'escuro' : matchMedia('(prefers-color-scheme: dark)').matches;
       document.documentElement.classList.toggle('dark', escuro);
       document.documentElement.setAttribute('data-bs-theme', escuro ? 'dark' : 'light');
     } catch (e) {}
-    document.documentElement.classList.add('pawsafe-carregando');
   </script>
   <link rel="icon" type="image/svg+xml" href="../Img/pata.svg">
   <title>PAWSAFE | Adoções</title>
@@ -142,18 +139,8 @@
       <div class="section-title mt-4">CONSENTIMENTO</div>
       <label class="consent">
         <input id="adConsent" type="checkbox" required>
-        <span>O adotante autorizou o armazenamento destes dados pela organização, apenas para o processo de adoção, e foi informado da <a href="privacidade.html" target="_blank" rel="noopener">política de privacidade</a> (LGPD). *</span>
+        <span>O adotante autorizou o armazenamento destes dados pela organização, apenas para o processo de adoção (LGPD). *</span>
       </label>
-
-      <!-- Direitos do titular (LGPD): só a coordenação e só para quem já está cadastrado. -->
-      <div id="adopterPrivacy" class="lgpd-box d-none" data-requer="titulares.gerenciar">
-        <div class="section-title mt-4">PEDIDO DO TITULAR (LGPD)</div>
-        <p class="text-secondary small mb-2">Use quando o próprio adotante pedir. A correção é feita nos campos acima. Anonimizar apaga nome, CPF, contatos, endereço e documentos; os processos de adoção ficam no histórico como “Titular anonimizado”.</p>
-        <div class="d-flex flex-wrap gap-2">
-          <button type="button" id="exportAdopter" class="btn btn-outline-green btn-sm"><i class="bi bi-download me-1"></i>Exportar dados</button>
-          <button type="button" id="anonymizeAdopter" class="btn btn-outline-danger btn-sm"><i class="bi bi-person-x me-1"></i>Anonimizar</button>
-        </div>
-      </div>
     </div>
     <div class="modal-footer">
       <button type="button" id="deleteAdopter" class="btn btn-outline-danger me-auto d-none"><i class="bi bi-trash me-1"></i>Excluir</button>

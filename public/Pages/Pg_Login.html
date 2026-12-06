@@ -5,10 +5,10 @@
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <meta name="theme-color" content="#244438">
   <script>
-    /* Tema do sistema operacional antes de desenhar a página (evita piscar).
-       Nada é lido do navegador: a escolha do usuário fica no servidor. */
+    /* Aplica o tema salvo antes de desenhar a página (evita piscar o tema claro). */
     try {
-      const escuro = matchMedia('(prefers-color-scheme: dark)').matches;
+      const t = localStorage.getItem('tema');
+      const escuro = t ? t === 'escuro' : matchMedia('(prefers-color-scheme: dark)').matches;
       document.documentElement.classList.toggle('dark', escuro);
       document.documentElement.setAttribute('data-bs-theme', escuro ? 'dark' : 'light');
     } catch (e) {}
@@ -68,7 +68,7 @@
       </form>
     </section>
 
-    <footer class="login-footer"><span>© <span id="year"></span> PAWSAFE</span><span aria-hidden="true">·</span><span>Feito para proteger vidas</span><span aria-hidden="true">·</span><a href="privacidade.html">Política de privacidade</a></footer>
+    <footer class="login-footer"><span>© <span id="year"></span> PAWSAFE</span><span aria-hidden="true">·</span><span>Feito para proteger vidas</span></footer>
   </main>
   <script src="../js/tema.js"></script>
   <script src="../js/api.js"></script>

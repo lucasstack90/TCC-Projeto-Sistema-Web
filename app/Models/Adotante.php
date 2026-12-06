@@ -16,10 +16,6 @@ use Core\Model;
  * aleatório (fora da pasta pública) e entregue pela rota
  * GET /api/adotantes/{id}/documentos/{doc}. Remover não apaga o registro:
  * guarda quem removeu e quando.
- *
- * Direitos do titular (LGPD, art. 18): dadosPessoais() junta tudo o que o
- * sistema guarda da pessoa (exportação) e anonimizar() apaga os dados pessoais
- * e os documentos, mantendo só o histórico das adoções.
  */
 final class Adotante extends Model
 {
@@ -130,100 +126,11 @@ final class Adotante extends Model
         return (bool) $stmt->fetchColumn();
     }
 
-    /** Adotante (mesmo excluído da lista) que ainda tem dados pessoais. */
-    public function naoAnonimizado(int $id): ?array
+    public function excluir(int $id, ?int $usuarioId): void
     {
-        $stmt = $this->db()->prepare('SELECT * FROM adotantes WHERE id = :id AND anonimizado_em IS NULL LIMIT 1');
-        $stmt->execute([':id' => $id]);
-        return $stmt->fetch() ?: null;
-    }
-
-    // ------------------------------------------------------------------
-    // Direitos do titular (LGPD)
-    // ------------------------------------------------------------------
-
-    /** Tudo o que o sistema guarda da pessoa, para entregar a ela (exportação). */
-    public function dadosPessoais(int $id): ?array
-    {
-        $linha = $this->naoAnonimizado($id);
-        if (!$linha) {
-            return null;
-        }
-        $cadastro = $this->paraApi($linha);
-        unset($cadastro['documents']);
-        $cadastro['consentAt'] = (string) ($linha['consentimento_em'] ?? '');
-
-        $docs = $this->db()->prepare(
-            'SELECT nome_original, tipo, tamanho, criado_em FROM documentos_adotante
-              WHERE adotante_id = :a AND removido_em IS NULL ORDER BY criado_em, id'
-        );
-        $docs->execute([':a' => $id]);
-
-        $proc = $this->db()->prepare(
-            'SELECT o.id, o.etapa, o.aberto_em, o.encerrado_em, an.nome AS animal
-               FROM adocoes o JOIN animais an ON an.id = o.animal_id
-              WHERE o.adotante_id = :a ORDER BY o.aberto_em, o.id'
-        );
-        $proc->execute([':a' => $id]);
-
-        return [
-            'cadastro'   => $cadastro,
-            'documentos' => array_map(fn (array $d): array => [
-                'arquivo' => $d['nome_original'], 'tipo' => $d['tipo'],
-                'tamanho' => (int) $d['tamanho'], 'enviadoEm' => $d['criado_em'],
-            ], $docs->fetchAll()),
-            'processosDeAdocao' => array_map(fn (array $p): array => [
-                'codigo' => sprintf('ADO-%04d', $p['id']), 'animal' => $p['animal'], 'etapa' => $p['etapa'],
-                'abertoEm' => $p['aberto_em'], 'encerradoEm' => $p['encerrado_em'],
-            ], $proc->fetchAll()),
-        ];
-    }
-
-    /**
-     * Apaga os dados pessoais e os documentos (arquivo e registro). Ficam só o
-     * número do cadastro e o histórico das adoções, que aparece como
-     * "Titular anonimizado". Também tira o nome do registro de adoção na ficha
-     * do animal. Chamar dentro de uma transação; devolve os arquivos a apagar do
-     * disco depois do commit.
-     */
-    public function anonimizar(int $id, ?int $usuarioId): array
-    {
-        $linha = $this->naoAnonimizado($id);
-        if (!$linha) {
-            return [];
-        }
         $this->db()->prepare(
-            "UPDATE atendimentos SET descricao = 'Adotado por titular anonimizado (LGPD)'
-              WHERE tipo = 'Adoção' AND descricao = :d
-                AND animal_id IN (SELECT animal_id FROM adocoes WHERE adotante_id = :a)"
-        )->execute([':d' => mb_substr('Adotado por ' . $linha['nome'], 0, 255), ':a' => $id]);
-
-        $docs = $this->db()->prepare('SELECT arquivo FROM documentos_adotante WHERE adotante_id = :a');
-        $docs->execute([':a' => $id]);
-        $arquivos = array_map(fn (array $d): string => $this->pastaDocumentos() . '/' . basename((string) $d['arquivo']), $docs->fetchAll());
-        $this->db()->prepare('DELETE FROM documentos_adotante WHERE adotante_id = :a')->execute([':a' => $id]);
-
-        $this->db()->prepare(
-            "UPDATE adotantes SET
-                nome = 'Titular anonimizado', cpf = NULL, nascimento = NULL, telefone = NULL, email = NULL,
-                rua = NULL, numero = NULL, bairro = NULL, cidade = NULL, tipo_moradia = NULL, propriedade = NULL,
-                tem_quintal = 0, tem_telas = 0, moradores = NULL, tem_criancas = 0, outros_animais = NULL,
-                horas_sozinho = NULL, experiencia = NULL, motivacao = NULL, consentimento = 0,
-                excluido_em = COALESCE(excluido_em, NOW()), excluido_por = COALESCE(excluido_por, :u),
-                anonimizado_em = NOW(), anonimizado_por = :u2, atualizado_por = :u3
-              WHERE id = :id"
-        )->execute([':u' => $usuarioId, ':u2' => $usuarioId, ':u3' => $usuarioId, ':id' => $id]);
-        return $arquivos;
-    }
-
-    /** Apaga do disco os arquivos devolvidos por anonimizar(). */
-    public static function apagarArquivos(array $arquivos): void
-    {
-        foreach ($arquivos as $arquivo) {
-            if (is_file($arquivo)) {
-                @unlink($arquivo);
-            }
-        }
+            'UPDATE adotantes SET excluido_em = NOW(), excluido_por = :u WHERE id = :id AND excluido_em IS NULL'
+        )->execute([':u' => $usuarioId, ':id' => $id]);
     }
 
     // ------------------------------------------------------------------

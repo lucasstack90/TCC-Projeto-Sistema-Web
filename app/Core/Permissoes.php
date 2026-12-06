@@ -69,7 +69,6 @@ final class Permissoes
         'estoque.consumo',       // só saída por consumo / uso em animal
         'relatorio.preencher',   // escrever a análise da equipe
         'relatorio.configurar',  // dados da ONG, metas pactuadas, responsáveis
-        'titulares.gerenciar',   // direitos do titular (LGPD): exportar e anonimizar dados pessoais
     ];
 
     /** Permissões de cada perfil. */

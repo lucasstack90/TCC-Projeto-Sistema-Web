@@ -5,16 +5,13 @@
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <meta name="theme-color" content="#244438">
   <script>
-    /* Tema do sistema operacional antes de desenhar a página (evita piscar).
-       A tela fica oculta até o servidor confirmar a sessão e enviar os dados
-       (js/auth.js e js/dados.js); o tema escolhido pelo usuário vem junto.
-       Nada é lido do navegador. */
+    /* Aplica o tema salvo antes de desenhar a página (evita piscar o tema claro). */
     try {
-      const escuro = matchMedia('(prefers-color-scheme: dark)').matches;
+      const t = localStorage.getItem('tema');
+      const escuro = t ? t === 'escuro' : matchMedia('(prefers-color-scheme: dark)').matches;
       document.documentElement.classList.toggle('dark', escuro);
       document.documentElement.setAttribute('data-bs-theme', escuro ? 'dark' : 'light');
     } catch (e) {}
-    document.documentElement.classList.add('pawsafe-carregando');
   </script>
   <meta name="description" content="PAWSAFE — painel de gestão e proteção animal.">
   <link rel="icon" type="image/svg+xml" href="Img/pata.svg">

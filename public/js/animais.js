@@ -1,6 +1,8 @@
 /* PAWSAFE — módulo de Animais
-   Os dados vêm do servidor (API /api/animais, PHP + MySQL). Nada fica guardado
-   no navegador: a cópia em memória de js/dados.js (PawData) é só desta página aberta.
+   Os dados vêm do servidor (API /api/animais, PHP + MySQL). Depois de cada
+   carregamento ou alteração, a lista também é guardada em js/dados.js
+   (PawData), porque Dashboard, Adoções, Resgates, Estoque e Relatório ainda
+   leem os animais de lá.
 
    Permissões (app/Core/Permissoes.php):
      animais.cadastrar  cadastrar, editar e excluir animais (administrador, equipe)
@@ -15,20 +17,19 @@ const $ = (id) => document.getElementById(id);
 
 // ================= Perfil =================
 const podePerfil = (permissao) => typeof PawAuth === 'undefined' || PawAuth.pode(permissao);
-// Preenchidos quando a sessão é confirmada (PawData.iniciar, no fim do arquivo).
-let PODE_CADASTRAR = false;
-let PODE_REGISTRAR = false;
+const PODE_CADASTRAR = podePerfil('animais.cadastrar');
+const PODE_REGISTRAR = podePerfil('animais.registros');
 // Veterinário registra pela própria conta: não escolhe o responsável (o servidor também garante).
-let USUARIO = null;
-let EH_VETERINARIO = false;
+const USUARIO = typeof PawAuth !== 'undefined' ? PawAuth.usuario() : null;
+const EH_VETERINARIO = USUARIO?.perfil === 'veterinario';
 
 // ================= Estado =================
-let animals = [];                    // lista vinda do servidor
+let animals = PawData.loadAnimals(); // cópia local até a resposta do servidor
 let selectedId = null;               // animal aberto na ficha
 let record = null;                   // { type: 'vaccine' | 'history' | 'weight', item: registro em edição ou null }
 let viewMode = 'grid';               // 'grid' | 'list'
 let selectedPhoto = null;            // null = manter a foto atual | '' = remover | dataURL = nova foto
-let rescues = [];                    // para mostrar o resgate de origem e cadastrar a partir dele
+let rescues = PawData.loadRescues();
 let fromRescueId = null;             // resgate de origem quando o cadastro vem do módulo de Resgates
 
 const animalModal = new bootstrap.Modal($('animalModal'));
@@ -69,13 +70,27 @@ async function comBotao(botao, acao) {
   }
 }
 
-// Coloca o animal que voltou do servidor no lugar certo da lista.
+// Coloca o animal que voltou do servidor no lugar certo da lista e atualiza a cópia local.
 function guardar(animal) {
   const pronto = PawData.normalizeServerAnimal(animal);
   const i = animals.findIndex(a => a.id === pronto.id);
   if (i === -1) animals.unshift(pronto); else animals[i] = pronto;
-  PawData.set('animals', animals);
+  PawData.saveAnimals(animals);
   return pronto;
+}
+
+async function carregar() {
+  try {
+    const lista = await Api.get('/animais');
+    animals = lista.map(PawData.normalizeServerAnimal);
+    PawData.saveAnimals(animals);
+    $('offlineNote')?.classList.add('d-none');
+  } catch (erro) {
+    if (erro.status === 401) return;
+    // Servidor fora do ar: mostra a última cópia, só para consulta.
+    $('offlineNote')?.classList.remove('d-none');
+  }
+  render();
 }
 
 // ================= Listagem =================
@@ -254,16 +269,25 @@ $('animalForm').addEventListener('submit', async (event) => {
   if (selectedPhoto !== null) data.photo = selectedPhoto;
 
   const rescue = !existing ? rescues.find(r => r.id === fromRescueId) : null;
-  // O servidor liga o animal ao resgate e registra a origem nos dois históricos.
-  if (rescue) data.rescueId = rescue.id;
+  if (rescue) {
+    // O servidor registra a origem no histórico do animal.
+    data.rescue = {
+      code: PawUtils.code('RES', rescue.id), date: rescue.date, district: rescue.district,
+      responsible: rescue.responsible, description: rescue.description
+    };
+  }
 
   const salvo = await comBotao($('saveAnimalButton'), () => (existing
     ? Api.put(`/animais/${existing.id}`, data)
     : Api.post('/animais', data)));
   if (!salvo) return;
-  guardar(salvo);
+  const animal = guardar(salvo);
 
   if (rescue) {
+    // O resgate ainda fica no navegador até o módulo de Resgates ir para o servidor.
+    rescue.animalIds.push(animal.id);
+    rescue.log.unshift({ date: today(), stage: rescue.stage, text: `Animal ${animal.name} (${animalCode(animal.id)}) cadastrado.` });
+    PawData.saveRescues(rescues);
     window.location.href = `resgates.html?resgate=${rescue.id}`; // volta para a ficha do resgate
     return;
   }
@@ -285,7 +309,7 @@ async function deleteAnimal(id, botao) {
   const ok = await comBotao(botao, () => Api.del(`/animais/${id}`));
   if (!ok) return;
   animals = animals.filter(a => a.id !== id);
-  PawData.set('animals', animals);
+  PawData.saveAnimals(animals);
   detailModal.hide();
   render();
   notify('Animal excluído.');
@@ -612,20 +636,15 @@ $('gridMode').addEventListener('click', () => setViewMode('grid'));
 $('listMode').addEventListener('click', () => setViewMode('list'));
 $('addAnimal').addEventListener('click', () => openForm());
 
+render();
+
 // Links vindos de outras páginas (tratados depois de carregar do servidor):
 //   animais.html?animal=3   → abre a ficha do animal
 //   animais.html?resgate=4  → abre o cadastro já preenchido com o resgate (só quem cadastra)
 const params = new URLSearchParams(window.location.search);
 if (params.toString()) history.replaceState(null, '', window.location.pathname); // recarregar não reabre
 
-PawData.iniciar(['animals', 'rescues'], () => {
-  PODE_CADASTRAR = podePerfil('animais.cadastrar');
-  PODE_REGISTRAR = podePerfil('animais.registros');
-  USUARIO = typeof PawAuth !== 'undefined' ? PawAuth.usuario() : null;
-  EH_VETERINARIO = USUARIO?.perfil === 'veterinario';
-  animals = PawData.loadAnimals();
-  rescues = PawData.loadRescues();
-  render();
+carregar().then(() => {
   const linkedAnimal = findAnimal(Number(params.get('animal')));
   const linkedRescue = rescues.find(r => r.id === Number(params.get('resgate')));
   if (linkedAnimal) openDetail(linkedAnimal.id);

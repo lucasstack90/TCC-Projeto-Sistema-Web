@@ -1,9 +1,7 @@
 /* PAWSAFE — módulo de Resgates
    Registro das ocorrências (endereço, descrição da situação, data do ocorrido e responsável),
    acompanhamento até a conclusão e resumo das ações da equipe.
-   Os dados ficam no MySQL: a tela lê e grava pela API (/api/resgates), e as regras
-   (etapas, quem pode ser responsável, o que pode ser excluído) são conferidas no servidor.
-   Depende de: Bootstrap 5, js/api.js, js/dados.js (PawData), js/utils.js (PawUtils) e js/sidebar.js. */
+   Depende de: Bootstrap 5, js/dados.js (PawData), js/utils.js (PawUtils) e js/sidebar.js. */
 
 const $ = (id) => document.getElementById(id);
 const { today, formatDate, escapeHtml, plural } = PawUtils;
@@ -11,9 +9,8 @@ const rescueCode = (id) => PawUtils.code('RES', id);
 const animalCode = (id) => PawUtils.code('PAW', id);
 
 // ================= Estado =================
-let rescues = [];
-let animals = []; // só leitura aqui; o cadastro do animal é feito no módulo de Animais
-let team = [];    // equipe (id, nome e situação) para escolher o responsável
+let rescues = PawData.loadRescues();
+const animals = PawData.loadAnimals(); // só leitura aqui; o cadastro do animal é feito no módulo de Animais
 
 let openRescueId = null;
 
@@ -32,11 +29,10 @@ function notify(message) {
   toast.show();
 }
 
-// Troca (ou inclui) o resgate devolvido pelo servidor na lista da tela.
-function applyRescue(rescue) {
-  const index = rescues.findIndex(r => r.id === rescue.id);
-  if (index === -1) rescues.push(rescue); else rescues[index] = rescue;
-  PawData.set('rescues', rescues);
+function save() {
+  if (PawData.saveRescues(rescues)) return true;
+  notify('Não foi possível salvar o resgate.');
+  return false;
 }
 
 // ================= Resumo =================
@@ -135,7 +131,7 @@ function clearFilters() {
 
 // ================= Registro / edição =================
 const FIELDS = {
-  rsDate: 'date', rsPriority: 'priority', rsResponsible: 'responsibleId', rsDescription: 'description',
+  rsDate: 'date', rsPriority: 'priority', rsResponsible: 'responsible', rsDescription: 'description',
   rsSpecies: 'species', rsQuantity: 'quantity', rsReporter: 'reporter',
   rsStreet: 'street', rsNumber: 'number', rsDistrict: 'district', rsCity: 'city', rsReference: 'reference'
 };
@@ -147,13 +143,11 @@ function openForm(rescue = null) {
 
   // Responsável: membros ativos de Voluntários & Equipe. Na edição, mantém quem já estava
   // registrado mesmo que hoje esteja inativo, para não perder o histórico.
-  const options = team.filter(v => v.status === 'Ativo' || v.id === rescue?.responsibleId);
-  if (rescue && !options.some(v => v.id === rescue.responsibleId)) {
-    options.push({ id: rescue.responsibleId, name: rescue.responsible });
-  }
-  $('rsResponsible').innerHTML = '<option value="">Selecione</option>' + options
-    .sort((a, b) => a.name.localeCompare(b.name, 'pt-BR'))
-    .map(v => `<option value="${v.id}">${escapeHtml(v.name)}</option>`).join('');
+  const team = PawData.loadVolunteers().filter(v => v.status === 'Ativo').map(v => v.name);
+  if (rescue && !team.includes(rescue.responsible)) team.push(rescue.responsible);
+  $('rsResponsible').innerHTML = '<option value="">Selecione</option>' + team
+    .sort((a, b) => a.localeCompare(b, 'pt-BR'))
+    .map(name => `<option>${escapeHtml(name)}</option>`).join('');
 
   if (rescue) {
     Object.entries(FIELDS).forEach(([field, key]) => { $(field).value = rescue[key] ?? ''; });
@@ -174,22 +168,25 @@ $('rescueForm').addEventListener('submit', (event) => {
   const data = {};
   Object.entries(FIELDS).forEach(([field, key]) => { data[key] = $(field).value.trim(); });
   data.quantity = Number(data.quantity);
-  data.responsibleId = Number(data.responsibleId);
 
-  // O servidor registra a linha do tempo ("Ocorrência registrada." / "Dados atualizados.").
-  PawUtils.gravando($('saveRescueButton'), async () => {
-    try {
-      const rescue = existing
-        ? await Api.put(`/resgates/${existing.id}`, data)
-        : await Api.post('/resgates', data);
-      applyRescue(rescue);
-      rescueModal.hide();
-      render();
-      notify(existing ? 'Resgate atualizado.' : `Resgate ${rescueCode(rescue.id)} registrado.`);
-    } catch (erro) {
-      notify(PawUtils.erroApi(erro));
-    }
-  });
+  const backup = JSON.stringify(rescues);
+  let rescue = existing;
+  if (existing) {
+    Object.assign(existing, data);
+    existing.log.unshift({ date: today(), stage: existing.stage, text: 'Dados da ocorrência atualizados.' });
+  } else {
+    rescue = {
+      id: PawUtils.nextId(rescues), ...data,
+      stage: 'Pendente', closedAt: '', animalIds: [],
+      log: [{ date: today(), stage: 'Pendente', text: 'Ocorrência registrada.' }]
+    };
+    rescues.push(rescue);
+  }
+
+  if (!save()) { rescues = JSON.parse(backup); return; }
+  rescueModal.hide();
+  render();
+  notify(existing ? 'Resgate atualizado.' : `Resgate ${rescueCode(rescue.id)} registrado.`);
 });
 
 // ================= Ficha do resgate =================
@@ -210,6 +207,11 @@ const ACTIONS = {
   ],
   'Concluído': [REOPEN],
   'Sem sucesso': [REOPEN]
+};
+
+const DEFAULT_LOG = {
+  'Em atendimento': 'Equipe iniciou o atendimento.',
+  'Concluído': 'Resgate concluído.'
 };
 
 function openDetail(id) {
@@ -277,7 +279,7 @@ function renderDetail() {
     </div>`).join('');
 }
 
-function runAction(index, button) {
+function runAction(index) {
   const r = findRescue(openRescueId);
   const action = ACTIONS[r.stage][index];
   const note = $('stageNote').value.trim();
@@ -291,18 +293,17 @@ function runAction(index, button) {
   if (action.to === 'Concluído' && !r.animalIds.length
     && !window.confirm('Nenhum animal foi cadastrado a partir deste resgate.\nConcluir mesmo assim? (ex.: animal encaminhado direto ao veterinário ou a outra ONG)')) return;
 
-  // O servidor confere se a mudança é permitida e grava a linha do tempo.
-  PawUtils.gravando(button, async () => {
-    try {
-      applyRescue(await Api.post(`/resgates/${r.id}/acoes`, { to: action.to || '', note }));
-      $('stageNote').value = '';
-      render();
-      renderDetail();
-      notify(action.to ? `Resgate movido para “${action.to}”.` : 'Observação adicionada.');
-    } catch (erro) {
-      notify(PawUtils.erroApi(erro));
-    }
-  });
+  if (action.to) {
+    r.stage = action.to;
+    r.closedAt = isOpen(r) ? '' : today();
+  }
+  r.log.unshift({ date: today(), stage: r.stage, text: note || DEFAULT_LOG[action.to] });
+
+  if (!save()) return;
+  $('stageNote').value = '';
+  render();
+  renderDetail();
+  notify(action.to ? `Resgate movido para “${action.to}”.` : 'Observação adicionada.');
 }
 
 // Troca de modal só depois que o anterior fecha (evita fundo escuro preso na tela).
@@ -316,18 +317,11 @@ $('editRescue').addEventListener('click', () => afterDetailCloses(() => openForm
 $('deleteRescue').addEventListener('click', () => {
   const r = findRescue(openRescueId);
   if (!r || r.animalIds.length || !window.confirm(`Excluir a ocorrência ${rescueCode(r.id)}? Esta ação não pode ser desfeita.`)) return;
-  PawUtils.gravando($('deleteRescue'), async () => {
-    try {
-      await Api.del(`/resgates/${r.id}`);
-      rescues = rescues.filter(item => item.id !== r.id);
-      PawData.set('rescues', rescues);
-      detailModal.hide();
-      render();
-      notify('Ocorrência excluída.');
-    } catch (erro) {
-      notify(PawUtils.erroApi(erro));
-    }
-  });
+  rescues = rescues.filter(item => item.id !== r.id);
+  save();
+  detailModal.hide();
+  render();
+  notify('Ocorrência excluída.');
 });
 
 // O cadastro do animal usa o formulário do módulo de Animais, já preenchido com os dados do resgate.
@@ -344,7 +338,7 @@ document.addEventListener('click', (event) => {
   const rescueButton = event.target.closest('[data-rescue]');
   if (rescueButton) openDetail(Number(rescueButton.dataset.rescue));
   const actionButton = event.target.closest('[data-stage-action]');
-  if (actionButton) runAction(Number(actionButton.dataset.stageAction), actionButton);
+  if (actionButton) runAction(Number(actionButton.dataset.stageAction));
 });
 
 $('search').addEventListener('input', render);
@@ -358,14 +352,8 @@ $('stageFilter').innerHTML += PawData.RESCUE_STAGES.map(s => `<option>${s}</opti
 $('priorityFilter').innerHTML += PawData.PRIORITIES.map(p => `<option>${p}</option>`).join('');
 $('rsPriority').innerHTML = PawData.PRIORITIES.map(p => `<option>${p}</option>`).join('');
 
-// ================= Início: busca os dados no servidor e monta a tela =================
-PawData.iniciar(['rescues', 'animals', 'team'], () => {
-  rescues = PawData.loadRescues();
-  animals = PawData.loadAnimals();
-  team = PawData.loadTeam();
-  render();
+render();
 
-  // Link direto (dashboard ou volta do cadastro de animal): resgates.html?resgate=4
-  const linkedId = Number(new URLSearchParams(window.location.search).get('resgate'));
-  if (findRescue(linkedId)) openDetail(linkedId);
-});
+// Link direto (dashboard ou volta do cadastro de animal): resgates.html?resgate=4
+const linkedId = Number(new URLSearchParams(window.location.search).get('resgate'));
+if (findRescue(linkedId)) openDetail(linkedId);

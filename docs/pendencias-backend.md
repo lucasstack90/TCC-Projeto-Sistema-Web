@@ -69,19 +69,15 @@ Precisam ser repetidas no servidor, senão qualquer pessoa contorna pelo console
 
 ## 4. Acesso e LGPD
 
-- [x] Login real com senha criptografada (bcrypt) e sessão; todas as páginas internas
+- [ ] Login real com senha criptografada (hash) e sessão; todas as páginas internas
       exigem usuário autenticado.
-- [x] Dados pessoais (CPF, documentos, contatos) visíveis só para os perfis com permissão.
+- [ ] Dados pessoais (CPF, documentos, contatos) visíveis só para usuários da equipe.
 - [x] Limite de tentativas de login: 5 senhas erradas em 15 minutos bloqueiam aquele
       e-mail naquele IP por 15 minutos (`Models\TentativaLogin`, tabela `tentativas_login`).
 - [x] Cookie de sessão com `secure` automático quando o site é aberto por HTTPS.
-- [x] Nada fica no navegador: todos os módulos gravam no MySQL (sem `localStorage`).
-- [x] Política de privacidade pública (`Pages/privacidade.html`) com finalidade, base
-      legal, prazos de guarda e contato do encarregado; aviso no formulário público.
-- [x] Direitos do titular: exportar (JSON), corrigir (formulário) e anonimizar
-      adotantes e voluntários, com registro de cada pedido (`lgpd_solicitacoes`).
-- [ ] Prazos de guarda: hoje a anonimização é feita pela coordenação, caso a caso.
-      Falta um aviso (ou rotina) que liste os cadastros que passaram do prazo.
-- [ ] Contribuintes (doadores/fornecedores): ainda sem exportar/anonimizar pela tela.
+- [x] Cópia local dos adotantes esvaziada quando entra um perfil sem acesso a eles
+      (computador compartilhado). Os módulos que ainda vivem só no `localStorage`
+      (resgates, voluntários, doações, estoque) continuam legíveis pelo console até
+      irem para o servidor.
 - [x] Gravações em mais de uma tabela (animal + pesagem + foto, registro clínico +
       ficha) feitas numa transação (`Database::transacao`): grava tudo ou nada.

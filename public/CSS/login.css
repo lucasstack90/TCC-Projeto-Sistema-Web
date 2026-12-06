@@ -98,9 +98,7 @@
   font-size: 11px;
 }
 
-.login-footer { display: flex; flex-wrap: wrap; justify-content: center; gap: 4px 8px; color: var(--muted-foreground); font-size: 11px; }
-.login-footer a { color: inherit; text-decoration: underline; text-underline-offset: 2px; }
-.login-footer a:hover { color: var(--foreground); }
+.login-footer { display: flex; gap: 8px; color: var(--muted-foreground); font-size: 11px; }
 
 @media (max-width: 480px) {
   .login-card { padding: 24px 20px 22px; }
