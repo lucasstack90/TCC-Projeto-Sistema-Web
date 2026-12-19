@@ -1,0 +1,286 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Loja Paixão e Ousadia — Camisas e Livros</title>
+<meta name="claude:search" content="Site de divulgação e pedidos de camisas e livros da Escola Paixão e Ousadia, curso cristão de evangelismo. Mostra a vitrine de camisas e cinco livros, um carrinho simples e envio do pedido por WhatsApp. Visual escuro com chamas laranja, dourado e roxo, estilo loja de igreja jovem.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Archivo+Black&family=Archivo:wght@400;500;600&family=Cormorant+Garamond:ital,wght@0,600;1,600&display=swap" rel="stylesheet">
+<style>
+:root{
+  --fogo:#E3390D; --verm:#992112; --queim:#CB5C2E; --noite:#0D0F18; --vinho:#341224;
+  --ouro:#F2B632; --creme:#FDEFCB; --marrom:#120601; --indigo:#2A1A71; --violeta:#59469D;
+  --r:14px;
+}
+*{box-sizing:border-box;margin:0}
+html{scroll-behavior:smooth}
+body{font-family:Archivo,system-ui,sans-serif;background:var(--noite);color:var(--creme);line-height:1.55;-webkit-font-smoothing:antialiased}
+a{color:inherit}
+.wrap{width:min(1120px,100% - 40px);margin-inline:auto}
+.display{font-family:"Archivo Black",sans-serif;text-transform:uppercase;font-style:italic;transform:skewX(-6deg);letter-spacing:.01em;line-height:.95}
+.serif{font-family:"Cormorant Garamond",serif;font-style:italic;font-weight:600}
+.gold{color:var(--ouro)}
+
+/* header */
+header.top{position:sticky;top:0;z-index:20;background:rgba(13,15,24,.88);backdrop-filter:blur(10px);border-bottom:1px solid rgba(253,239,203,.08)}
+.top .wrap{display:flex;align-items:center;justify-content:space-between;height:64px;gap:16px}
+.brand{text-decoration:none;font-size:1.15rem}
+.brand b{color:#fff}.brand span{color:var(--ouro)}
+nav{display:flex;gap:22px;align-items:center}
+nav a{text-decoration:none;font-size:.92rem;opacity:.8}
+nav a:hover{opacity:1;color:var(--ouro)}
+.cart-btn{background:var(--fogo);color:#fff;border:0;border-radius:999px;padding:9px 16px;font:600 .9rem Archivo;cursor:pointer;display:flex;gap:8px;align-items:center}
+.cart-btn:hover{background:var(--queim)}
+.cart-btn i{font-style:normal;background:#fff;color:var(--verm);border-radius:999px;min-width:22px;height:22px;display:grid;place-items:center;font-size:.78rem}
+@media(max-width:700px){nav a{display:none}}
+
+/* hero */
+.hero{position:relative;overflow:hidden;padding:84px 0 96px;background:
+  radial-gradient(900px 420px at 80% 110%,rgba(227,57,13,.55),transparent 70%),
+  radial-gradient(600px 300px at 10% 0%,rgba(89,70,157,.35),transparent 70%),var(--noite)}
+.hero .wrap{display:grid;grid-template-columns:1.2fr .8fr;gap:40px;align-items:center}
+.eyebrow{display:inline-block;font-size:.78rem;letter-spacing:.16em;text-transform:uppercase;color:var(--ouro);border:1px solid rgba(242,182,50,.4);padding:5px 12px;border-radius:999px;margin-bottom:22px}
+h1{font-size:clamp(2.8rem,8vw,5.6rem)}
+h1 em{display:block;color:var(--ouro);font-style:inherit}
+.hero p.lead{margin:24px 0 30px;max-width:46ch;font-size:1.12rem;opacity:.9}
+.btn{display:inline-block;text-decoration:none;border:0;cursor:pointer;font:600 1rem Archivo;padding:14px 26px;border-radius:999px;transition:transform .15s,background .15s}
+.btn:active{transform:scale(.97)}
+.btn.main{background:linear-gradient(135deg,var(--fogo),var(--verm));color:#fff}
+.btn.main:hover{background:linear-gradient(135deg,var(--queim),var(--fogo))}
+.btn.ghost{border:1px solid rgba(253,239,203,.35);color:var(--creme);background:transparent;margin-left:10px}
+.btn.ghost:hover{border-color:var(--ouro);color:var(--ouro)}
+.seal{aspect-ratio:1;border-radius:50%;background:radial-gradient(circle at 50% 70%,var(--fogo),var(--verm) 70%,var(--vinho));display:grid;place-items:center;text-align:center;padding:12%;box-shadow:0 0 0 6px var(--noite),0 0 0 8px rgba(242,182,50,.5),0 30px 80px rgba(227,57,13,.35);max-width:380px;margin-inline:auto;width:100%}
+.seal .display{font-size:clamp(1.8rem,5vw,3rem);color:#fff;text-shadow:3px 3px 0 var(--noite)}
+.seal .display span{color:var(--ouro);display:block}
+.seal .serif{font-size:1.05rem;margin-top:14px;color:var(--creme)}
+@media(max-width:800px){.hero .wrap{grid-template-columns:1fr}.seal{max-width:260px}}
+
+/* sections */
+section{padding:84px 0}
+.sec-h{margin-bottom:40px;max-width:60ch}
+.sec-h h2{font-size:clamp(2rem,5vw,3.2rem)}
+.sec-h p{margin-top:14px;opacity:.8}
+.grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(230px,1fr));gap:22px}
+.card{background:linear-gradient(180deg,#171a28,#111320);border:1px solid rgba(253,239,203,.08);border-radius:var(--r);overflow:hidden;display:flex;flex-direction:column;transition:transform .2s,border-color .2s}
+.card:hover{transform:translateY(-4px);border-color:rgba(242,182,50,.45)}
+.thumb{aspect-ratio:4/5;display:grid;place-items:center;padding:18px}
+.info{padding:16px 18px 20px;display:flex;flex-direction:column;gap:8px;flex:1}
+.info h3{font-size:1.05rem;font-weight:600}
+.info p{font-size:.88rem;opacity:.7;flex:1}
+.price{color:var(--ouro);font-weight:600}
+.row{display:flex;gap:8px;align-items:center;flex-wrap:wrap}
+select{background:#0d0f18;color:var(--creme);border:1px solid rgba(253,239,203,.25);border-radius:8px;padding:8px 10px;font:inherit;font-size:.88rem}
+.add{margin-top:4px;background:transparent;border:1px solid var(--fogo);color:var(--creme);border-radius:999px;padding:10px;font:600 .9rem Archivo;cursor:pointer;width:100%}
+.add:hover{background:var(--fogo)}
+#books{grid-template-columns:repeat(auto-fill,minmax(195px,1fr))}
+#livros{background:linear-gradient(180deg,var(--noite),var(--marrom))}
+
+/* shirt svg + book covers */
+.shirt{width:100%;filter:drop-shadow(0 14px 18px rgba(0,0,0,.5))}
+.book{width:72%;aspect-ratio:2/3;border-radius:3px 8px 8px 3px;padding:16px 14px;display:flex;flex-direction:column;justify-content:space-between;box-shadow:-5px 0 0 rgba(0,0,0,.35) inset,0 16px 26px rgba(0,0,0,.55);text-align:left;position:relative}
+.book .t{font-family:"Archivo Black";text-transform:uppercase;font-size:1.05rem;line-height:1}
+.book .s{font-size:.6rem;line-height:1.3;opacity:.9}
+.book .a{font-size:.58rem;letter-spacing:.14em;text-transform:uppercase;opacity:.85}
+.b1{background:#f4efe6;color:#1a1a1a}.b1 .t{color:var(--verm)}
+.b2{background:#0f0f12;color:var(--creme)}.b2 .t{color:var(--ouro)}
+.b3{background:#125932;color:#fff}
+.b4{background:#101014;color:#fff}.b4 .t{color:var(--fogo)}
+.b5{background:#0D2A3D;color:#fff}.b5 .t{color:#bcd7ea}
+.crown{font-size:1.6rem}
+
+/* about */
+.about .wrap{display:grid;grid-template-columns:1fr 1fr;gap:48px;align-items:center}
+.about blockquote{font-size:clamp(1.6rem,3.4vw,2.4rem);color:var(--ouro);border-left:4px solid var(--fogo);padding-left:22px}
+.about p{opacity:.85;margin-bottom:14px}
+.about{background:linear-gradient(160deg,var(--indigo),#1a1040 60%,var(--noite))}
+@media(max-width:800px){.about .wrap{grid-template-columns:1fr}}
+.steps{counter-reset:s;display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:20px}
+.step{counter-increment:s;padding:24px;border-radius:var(--r);background:#141725;border:1px solid rgba(253,239,203,.08)}
+.step::before{content:counter(s);font-family:"Archivo Black";font-size:2rem;color:var(--fogo);display:block;margin-bottom:8px}
+.step h3{font-size:1.05rem;margin-bottom:6px}.step p{font-size:.9rem;opacity:.75}
+
+footer{padding:40px 0;border-top:1px solid rgba(253,239,203,.1);text-align:center;font-size:.85rem;opacity:.75}
+footer .serif{font-size:1.25rem;color:var(--ouro);opacity:1;margin-bottom:8px}
+
+/* drawer */
+.veil{position:fixed;inset:0;background:rgba(0,0,0,.6);opacity:0;pointer-events:none;transition:.25s;z-index:40}
+.veil.on{opacity:1;pointer-events:auto}
+aside.drawer{position:fixed;top:0;right:0;height:100%;width:min(420px,100%);background:#10121c;z-index:50;transform:translateX(100%);transition:transform .3s cubic-bezier(.2,.8,.2,1);display:flex;flex-direction:column;border-left:1px solid rgba(253,239,203,.12)}
+aside.drawer.on{transform:none}
+.dh{display:flex;justify-content:space-between;align-items:center;padding:18px 20px;border-bottom:1px solid rgba(253,239,203,.1)}
+.dh button{background:none;border:0;color:var(--creme);font-size:1.6rem;cursor:pointer}
+.items{flex:1;overflow:auto;padding:10px 20px}
+.it{display:flex;justify-content:space-between;gap:10px;padding:14px 0;border-bottom:1px solid rgba(253,239,203,.08);font-size:.92rem}
+.it small{opacity:.6;display:block}
+.qty{display:flex;align-items:center;gap:8px;margin-top:6px}
+.qty button{width:26px;height:26px;border-radius:50%;border:1px solid rgba(253,239,203,.3);background:none;color:var(--creme);cursor:pointer}
+.df{padding:18px 20px;border-top:1px solid rgba(253,239,203,.1);display:flex;flex-direction:column;gap:10px}
+.df input{background:#0d0f18;border:1px solid rgba(253,239,203,.25);color:var(--creme);border-radius:8px;padding:11px;font:inherit}
+.empty{opacity:.6;text-align:center;padding:40px 0}
+.note{font-size:.78rem;opacity:.6}
+.warn{background:rgba(242,182,50,.12);border:1px solid rgba(242,182,50,.4);color:var(--ouro);padding:9px 12px;border-radius:8px;font-size:.8rem}
+@media(prefers-reduced-motion:reduce){*{transition:none!important;scroll-behavior:auto!important}}
+</style>
+</head>
+<body>
+
+<header class="top">
+  <div class="wrap">
+    <a class="brand display" href="#topo"><b>Paixão</b> <span>e Ousadia</span></a>
+    <nav>
+      <a href="#camisas">Camisas</a><a href="#livros">Livros</a><a href="#sobre">A Escola</a><a href="#comprar">Como comprar</a>
+      <button class="cart-btn" id="open" aria-label="Abrir carrinho">Carrinho <i id="count">0</i></button>
+    </nav>
+  </div>
+</header>
+
+<main id="topo">
+<div class="hero">
+  <div class="wrap">
+    <div>
+      <span class="eyebrow">Loja oficial · Escola Paixão e Ousadia</span>
+      <h1 class="display">Vista a causa.<em>Leia a missão.</em></h1>
+      <p class="lead">Camisas e livros do Pr. Leo de Oliveira para quem quer despertar o amor pelos perdidos. Cada peça carrega a mesma ideia da escola: não estamos atrás de números, mas sim de nomes.</p>
+      <a class="btn main" href="#camisas">Ver camisas</a><a class="btn ghost" href="#livros">Ver livros</a>
+    </div>
+    <div class="seal" role="img" aria-label="Selo Paixão e Ousadia">
+      <div><div class="display">Paixão<span>e Ousadia</span></div><div class="serif">Viva o sobrenatural de Deus</div></div>
+    </div>
+  </div>
+</div>
+
+<section id="camisas">
+  <div class="wrap">
+    <div class="sec-h"><h2 class="display">Camisas</h2><p>As cores das camisas usadas nos encontros: marrom e preta, com PAIXÃO em branco e detalhes em azul.</p></div>
+    <div class="grid" id="shirts"></div>
+  </div>
+</section>
+
+<section id="livros">
+  <div class="wrap">
+    <div class="sec-h"><h2 class="display">Livros</h2><p>Cinco obras do Pr. Leo de Oliveira sobre evangelismo e liderança, incluindo <span class="serif">Ovelha Perdida</span>, ligada ao tema central da escola.</p></div>
+    <div class="grid" id="books"></div>
+  </div>
+</section>
+
+<section class="about" id="sobre">
+  <div class="wrap">
+    <blockquote class="serif">“Não estamos atrás de números, mas sim de nomes.”</blockquote>
+    <div>
+      <p>A Escola Paixão e Ousadia é um curso cristão de evangelismo criado pelo Pr. Leo (Leomar) de Oliveira. O objetivo é formar ganhadores de almas e despertar o amor pelos perdidos.</p>
+      <p>As aulas são semanais e online, com dúvidas ao vivo uma vez por mês e prática de evangelismo urbano. Ao comprar nossos produtos, você leva a mensagem da escola para o dia a dia.</p>
+      <a class="btn main" href="#comprar">Como comprar</a>
+    </div>
+  </div>
+</section>
+
+<section id="comprar">
+  <div class="wrap">
+    <div class="sec-h"><h2 class="display">Como comprar</h2></div>
+    <div class="steps">
+      <div class="step"><h3>Escolha</h3><p>Adicione camisas e livros ao carrinho. Nas camisas, escolha o tamanho.</p></div>
+      <div class="step"><h3>Envie o pedido</h3><p>Informe seu nome e envie o resumo do pedido pelo WhatsApp.</p></div>
+      <div class="step"><h3>Combine</h3><p>Valores, forma de pagamento e entrega são combinados pela equipe no atendimento.</p></div>
+    </div>
+  </div>
+</section>
+</main>
+
+<footer>
+  <div class="wrap">
+    <div class="serif">Desperte o amor pelos perdidos!</div>
+    Site de divulgação de produtos da Escola Paixão e Ousadia.
+  </div>
+</footer>
+
+<div class="veil" id="veil"></div>
+<aside class="drawer" id="drawer" aria-label="Carrinho">
+  <div class="dh"><strong>Seu pedido</strong><button id="close" aria-label="Fechar">×</button></div>
+  <div class="items" id="items"></div>
+  <div class="df">
+    <input id="nome" placeholder="Seu nome" autocomplete="name">
+    <div class="warn" id="warn" hidden>Número de WhatsApp da loja ainda não configurado. Defina WHATSAPP no código para enviar.</div>
+    <a class="btn main" id="send" href="#" style="text-align:center">Enviar pedido pelo WhatsApp</a>
+    <div class="note">Valores e entrega são confirmados no atendimento.</div>
+  </div>
+</aside>
+
+<script>
+/* ====== CONFIGURE AQUI ====== */
+const WHATSAPP = ""; // ex.: "5511999999999" (código do país + DDD + número)
+const PRODUTOS = {
+  camisas: [
+    {id:"c1", nome:"Camisa Paixão — Marrom", desc:"PAIXÃO em branco, detalhes em azul.", preco:"", cor:"#3b2418", letra:"#fff", detalhe:"#3b6fd8"},
+    {id:"c2", nome:"Camisa Paixão — Preta",  desc:"PAIXÃO em branco, detalhes em azul.", preco:"", cor:"#14151c", letra:"#fff", detalhe:"#3b6fd8"}
+  ],
+  livros: [
+    {id:"l1", nome:"Igreja em Movimento", desc:"100 estratégias evangelísticas: ações práticas para uma igreja que ganha almas, discipula e se multiplica.", preco:"", cls:"b1", sub:"100 estratégias evangelísticas"},
+    {id:"l2", nome:"Os Códigos do Rei", desc:"21 princípios de sabedoria de Salomão.", preco:"", cls:"b2", sub:"21 princípios de sabedoria de Salomão", coroa:true},
+    {id:"l3", nome:"Forjando Líderes Extraordinários (Vol. II)", desc:"20 mensagens para aperfeiçoar sua liderança e alcançar o crescimento.", preco:"", cls:"b3", sub:"20 mensagens para aperfeiçoar sua liderança"},
+    {id:"l4", nome:"Códigos de Forja 2", desc:"31 novos códigos para líderes que forjam e transformam destinos.", preco:"", cls:"b4", sub:"31 novos códigos para líderes"},
+    {id:"l5", nome:"Ovelha Perdida", desc:"A história de um amor que nunca desiste de encontrar (Lucas 15:4).", preco:"", cls:"b5", sub:"A história de um amor que nunca desiste de encontrar"}
+  ]
+};
+/* ============================ */
+
+const $=s=>document.querySelector(s);
+const esc=s=>String(s).replace(/[&<>"]/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c]));
+const priceTxt=p=>p?`R$ ${p}`:"Consulte o valor";
+let cart=[];
+try{cart=JSON.parse(localStorage.getItem("po-cart")||"[]")}catch(e){}
+const save=()=>{try{localStorage.setItem("po-cart",JSON.stringify(cart))}catch(e){}};
+
+const shirtSvg=p=>`<svg class="shirt" viewBox="0 0 200 220" role="img" aria-label="${esc(p.nome)}">
+<path d="M70 14 L20 40 L4 90 L38 104 L48 84 L48 206 L152 206 L152 84 L162 104 L196 90 L180 40 L130 14 Q100 36 70 14Z" fill="${p.cor}" stroke="rgba(255,255,255,.12)" stroke-width="2"/>
+<path d="M70 14 Q100 36 130 14" fill="none" stroke="${p.detalhe}" stroke-width="4"/>
+<text x="100" y="118" text-anchor="middle" font-family="Archivo Black" font-style="italic" font-size="25" fill="${p.letra}" transform="skewX(-6) translate(12 0)">PAIXÃO</text>
+<rect x="62" y="128" width="76" height="4" rx="2" fill="${p.detalhe}"/></svg>`;
+
+$("#shirts").innerHTML=PRODUTOS.camisas.map(p=>`<article class="card"><div class="thumb" style="background:radial-gradient(circle at 50% 40%,#2a2d40,#111320)">${shirtSvg(p)}</div>
+<div class="info"><h3>${esc(p.nome)}</h3><p>${esc(p.desc)}</p><div class="price">${priceTxt(p.preco)}</div>
+<div class="row"><label for="t-${p.id}" class="note">Tamanho</label><select id="t-${p.id}"><option>P</option><option selected>M</option><option>G</option><option>GG</option></select></div>
+<button class="add" data-id="${p.id}" data-tipo="camisa">Adicionar ao carrinho</button></div></article>`).join("");
+
+$("#books").innerHTML=PRODUTOS.livros.map(p=>`<article class="card"><div class="thumb" style="background:radial-gradient(circle at 50% 40%,#2b1a12,#120601)">
+<div class="book ${p.cls}"><div>${p.coroa?'<div class="crown">♛</div>':''}<div class="t">${esc(p.nome)}</div></div><div class="s">${esc(p.sub)}</div><div class="a">Pr. Leo de Oliveira</div></div></div>
+<div class="info"><h3>${esc(p.nome)}</h3><p>${esc(p.desc)}</p><div class="price">${priceTxt(p.preco)}</div>
+<button class="add" data-id="${p.id}" data-tipo="livro">Adicionar ao carrinho</button></div></article>`).join("");
+
+const all=[...PRODUTOS.camisas,...PRODUTOS.livros];
+function render(){
+  $("#count").textContent=cart.reduce((n,i)=>n+i.q,0);
+  $("#items").innerHTML=cart.length?cart.map((i,k)=>`<div class="it"><div>${esc(i.nome)}<small>${i.tam?"Tamanho "+esc(i.tam):"Livro"}</small>
+  <div class="qty"><button data-k="${k}" data-d="-1" aria-label="Menos">−</button>${i.q}<button data-k="${k}" data-d="1" aria-label="Mais">+</button></div></div></div>`).join(""):`<div class="empty">Seu carrinho está vazio.</div>`;
+  const nome=$("#nome").value.trim();
+  const linhas=cart.map(i=>`• ${i.q}x ${i.nome}${i.tam?" (tam. "+i.tam+")":""}`).join("\n");
+  const msg=`Olá! Gostaria de fazer um pedido da loja Paixão e Ousadia:\n${linhas}\n\nNome: ${nome||"—"}`;
+  const a=$("#send");
+  $("#warn").hidden=!!WHATSAPP;
+  a.href=WHATSAPP&&cart.length?`https://wa.me/${WHATSAPP}?text=${encodeURIComponent(msg)}`:"#";
+  a.style.opacity=WHATSAPP&&cart.length?1:.45;
+  a.onclick=e=>{if(!WHATSAPP||!cart.length)e.preventDefault()};
+  save();
+}
+document.addEventListener("click",e=>{
+  const add=e.target.closest(".add");
+  if(add){
+    const p=all.find(x=>x.id===add.dataset.id);
+    const tam=add.dataset.tipo==="camisa"?$("#t-"+p.id).value:"";
+    const f=cart.find(i=>i.id===p.id&&i.tam===tam);
+    f?f.q++:cart.push({id:p.id,nome:p.nome,tam,q:1});
+    render();openD();
+  }
+  const q=e.target.closest(".qty button");
+  if(q){const i=cart[+q.dataset.k];i.q+=+q.dataset.d;if(i.q<1)cart.splice(+q.dataset.k,1);render()}
+});
+const openD=()=>{$("#drawer").classList.add("on");$("#veil").classList.add("on")};
+const closeD=()=>{$("#drawer").classList.remove("on");$("#veil").classList.remove("on")};
+$("#open").onclick=openD;$("#close").onclick=closeD;$("#veil").onclick=closeD;
+document.addEventListener("keydown",e=>{if(e.key==="Escape")closeD()});
+$("#nome").addEventListener("input",render);
+render();
+</script>
+</body>
+</html>
