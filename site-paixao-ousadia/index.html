@@ -146,6 +146,22 @@ section{padding:100px 0;position:relative}
 #livros{background:linear-gradient(180deg,var(--noite),var(--marrom) 60%,var(--noite))}
 #books{grid-template-columns:repeat(auto-fill,minmax(300px,1fr))}
 
+/* fotos reais */
+.ph{display:block;width:100%;padding:0;border:0;background:#0b0c14;cursor:zoom-in;position:relative;aspect-ratio:4/5;overflow:hidden;color:inherit}
+.ph>img:first-child{width:100%;height:100%;object-fit:cover;object-position:50% 30%;transition:transform .8s var(--ease)}
+.card:hover .ph>img:first-child{transform:scale(1.07)}
+.ph .zoom{position:absolute;left:50%;bottom:14px;transform:translate(-50%,12px);opacity:0;background:rgba(13,15,24,.85);padding:6px 14px;border-radius:999px;font-size:.78rem;font-weight:600;transition:.3s var(--ease);white-space:nowrap}
+.card:hover .zoom,.ph:focus-visible .zoom{opacity:1;transform:translate(-50%,0)}
+.ph .wm{position:absolute;right:10px;top:10px;width:30px;height:30px;border-radius:50%}
+.cover{box-shadow:0 20px 34px rgba(0,0,0,.6)}
+.launch{width:100%;border-radius:var(--r);margin-bottom:30px;box-shadow:0 24px 60px rgba(0,0,0,.6),0 0 0 1px rgba(242,182,50,.25)}
+.it .mini .pimg{width:100%;height:100%;object-fit:cover;object-position:50% 25%}
+.lb{position:fixed;inset:0;background:rgba(0,0,0,.92);z-index:100;display:grid;place-items:center;opacity:0;pointer-events:none;transition:.3s;padding:20px}
+.lb.on{opacity:1;pointer-events:auto}
+.lb figure{max-height:100%;display:flex;flex-direction:column;align-items:center;gap:10px}
+.lb img{max-height:82vh;max-width:min(94vw,720px);border-radius:12px;box-shadow:0 30px 90px rgba(227,57,13,.3)}
+.lb figcaption{font-weight:600}
+.lb button{position:absolute;top:16px;right:18px;width:42px;height:42px;border-radius:50%;border:0;background:rgba(255,255,255,.14);color:#fff;font-size:1.6rem;cursor:pointer}
 /* camp */
 .camp{padding:0;overflow:hidden;background:#000}
 .camp .wrap{display:grid;grid-template-columns:.9fr 1.1fr;gap:0;align-items:stretch;width:min(1160px,100%)}
@@ -260,7 +276,7 @@ aside.drawer.on{transform:none}
 
 <section id="camisas">
   <div class="wrap">
-    <div class="sec-h rv"><span class="tag">Vista a chama</span><h2 class="display">Camisas</h2><p>As cores usadas nos encontros da escola: marrom e preta, com PAIXÃO em branco e detalhes em azul.</p></div>
+    <div class="sec-h rv"><span class="tag">Vista a chama</span><h2 class="display">Camisas e boné</h2><p>Camisetas com estampas de versículos nas costas e a logo PO no peito, camisa de time e boné. Toque na foto para ver frente e costas.</p></div>
     <div class="grid" id="shirts"></div>
   </div>
 </section>
@@ -268,6 +284,7 @@ aside.drawer.on{transform:none}
 <section id="livros">
   <div class="wrap">
     <div class="sec-h rv"><span class="tag">Leia e multiplique</span><h2 class="display">Livros</h2><p>Obras do Pr. Leo de Oliveira sobre evangelismo, liderança e o resgate dos perdidos.</p></div>
+    <img class="launch rv" src="img/lancamentos.jpg" alt="Lançamentos Paixão e Ousadia: cinco livros sobre uma mesa de madeira" loading="lazy">
     <div class="grid" id="books"></div>
   </div>
 </section>
@@ -332,6 +349,7 @@ aside.drawer.on{transform:none}
     <div class="note">Valores e entrega são confirmados no atendimento.</div>
   </div>
 </aside>
+<div class="lb" id="lb"><button id="lbx" aria-label="Fechar">×</button><figure><img id="lbimg" alt=""><figcaption id="lbcap"></figcaption></figure></div>
 <div class="toast" id="toast"><img src="img/logo-circulo.png" alt=""><span id="toastt"></span></div>
 
 <script>
@@ -339,16 +357,24 @@ aside.drawer.on{transform:none}
 const WHATSAPP = ""; // ex.: "5511999999999" (código do país + DDD + número)
 const PRODUTOS = {
   camisas: [
-    {id:"c1", nome:"Camisa Paixão — Marrom", desc:"PAIXÃO em branco com detalhes em azul.", preco:"", cor:"#3b2418", letra:"#fff", detalhe:"#3b6fd8", tag:"Destaque"},
-    {id:"c2", nome:"Camisa Paixão — Preta",  desc:"PAIXÃO em branco com detalhes em azul.", preco:"", cor:"#14151c", letra:"#fff", detalhe:"#3b6fd8"}
+    {id:"t1", nome:"Camiseta Não me envergonho do Evangelho", desc:"Romanos 1:16. Estampa nas costas e logo PO no peito.", preco:"", img:"img/tee-evangelho.jpg", tag:"Destaque", tam:true},
+    {id:"t2", nome:"Camiseta Ide", desc:"Marcos 16:15. Pegadas rumo à porta, em laranja e off-white.", preco:"", img:"img/tee-ide.jpg", tam:true},
+    {id:"t3", nome:"Camiseta Louvem o seu nome com danças", desc:"Salmo 149:3. Estampa de dançarino nas costas.", preco:"", img:"img/tee-dancas.jpg", tam:true},
+    {id:"t4", nome:"Camiseta A luz brilha nas trevas", desc:"João 1:5. Poste de luz em laranja nas costas.", preco:"", img:"img/tee-luz.jpg", tam:true},
+    {id:"t5", nome:"Camiseta Até as pedras clamarão", desc:"Lucas 19:40. Megafone e ondas sonoras nas costas.", preco:"", img:"img/tee-pedras.jpg", tam:true},
+    {id:"t6", nome:"Camiseta Missão dada. Almas alcançadas.", desc:"Marcos 16:15. Caça em voo sobre o sol laranja.", preco:"", img:"img/tee-missao.jpg", tam:true},
+    {id:"t7", nome:"Camiseta Leão (oversized)", desc:"Leão em tons de fogo que sai do tronco. Estampa frontal.", preco:"", img:"img/tee-leao.jpg", tam:true},
+    {id:"t8", nome:"Camiseta Leão (baby look)", desc:"A mesma estampa do leão no corte feminino.", preco:"", img:"img/tee-leao-baby.jpg", tam:true},
+    {id:"t9", nome:"Camisa de time PO 22", desc:"Branca com punhos laranja e preto, PO no peito e PAIXÃO E OUSADIA 22 nas costas.", preco:"", img:"img/time-po22.jpg", tag:"Novo", tam:true},
+    {id:"t10", nome:"Boné PO", desc:"Aba reta, frente branca com PO bordado em preto e aba preta.", preco:"", img:"img/bone.jpg", tam:false}
   ],
   livros: [
-    {id:"l0", nome:"Paixão e Ousadia", desc:"Ousados para mover o sobrenatural. Apaixonados pela presença do Pai.", preco:"", capa:"img/livro-pe.jpg", tag:"Principal"},
-    {id:"l1", nome:"Igreja em Movimento", desc:"100 estratégias evangelísticas: ações práticas para uma igreja que ganha almas, discipula e se multiplica.", preco:"", cls:"b1", sub:"100 estratégias evangelísticas", cor:"#f4efe6"},
-    {id:"l2", nome:"Os Códigos do Rei", desc:"21 princípios de sabedoria de Salomão.", preco:"", cls:"b2", sub:"21 princípios de sabedoria de Salomão", coroa:true, cor:"#0f0f12"},
-    {id:"l3", nome:"Forjando Líderes Extraordinários (Vol. II)", desc:"20 mensagens para aperfeiçoar sua liderança e alcançar o crescimento.", preco:"", cls:"b3", sub:"20 mensagens para aperfeiçoar sua liderança", cor:"#125932"},
-    {id:"l4", nome:"Códigos de Forja 2", desc:"31 novos códigos para líderes que forjam e transformam destinos.", preco:"", cls:"b4", sub:"31 novos códigos para líderes", cor:"#101014"},
-    {id:"l5", nome:"Ovelha Perdida", desc:"A história de um amor que nunca desiste de encontrar (Lucas 15:4).", preco:"", cls:"b5", sub:"A história de um amor que nunca desiste de encontrar", cor:"#0D2A3D"}
+    {id:"l0", nome:"Paixão e Ousadia", desc:"Ousados para mover o sobrenatural. Apaixonados pela presença do Pai.", preco:"", img:"img/livro-pe.jpg", tag:"Principal", contain:true},
+    {id:"l1", nome:"Igreja em Movimento", desc:"100 estratégias evangelísticas: ações práticas, diretas e eficazes para uma igreja que ganha almas, discipula e se multiplica.", preco:"", img:"img/capa-igreja.jpg"},
+    {id:"l2", nome:"Os Códigos do Rei", desc:"21 princípios de sabedoria de Salomão.", preco:"", img:"img/capa-codigos-rei.jpg"},
+    {id:"l3", nome:"Forjando Líderes Extraordinários (Vol. II)", desc:"20 mensagens para aperfeiçoar sua liderança e alcançar o crescimento.", preco:"", img:"img/capa-forjando.jpg"},
+    {id:"l4", nome:"Códigos de Forja 2", desc:"31 novos códigos para líderes que forjam e transformam destinos.", preco:"", img:"img/capa-forja2.jpg"},
+    {id:"l5", nome:"Ovelha Perdida", desc:"A história de um amor que nunca desiste de encontrar (Lucas 15:4).", preco:"", img:"img/capa-ovelha.jpg"}
   ]
 };
 const LOGO="img/logo-circulo.png";
@@ -367,38 +393,27 @@ const save=()=>{try{localStorage.setItem("po-cart",JSON.stringify(cart))}catch(e
 $("#mq").innerHTML=Array(12).fill("<span>Paixão e Ousadia</span><span>Viva o sobrenatural de Deus</span>").join("");
 
 /* vitrine */
-const shirtSvg=p=>`<svg class="shirt" viewBox="0 0 200 220" role="img" aria-label="${esc(p.nome)}">
-<path d="M70 14 L20 40 L4 90 L38 104 L48 84 L48 206 L152 206 L152 84 L162 104 L196 90 L180 40 L130 14 Q100 36 70 14Z" fill="${p.cor}" stroke="rgba(255,255,255,.14)" stroke-width="2"/>
-<path d="M70 14 Q100 36 130 14" fill="none" stroke="${p.detalhe}" stroke-width="4"/>
-<image href="${LOGO}" x="116" y="46" width="22" height="22"/>
-<text x="100" y="122" text-anchor="middle" font-family="Archivo Black" font-style="italic" font-size="25" fill="${p.letra}" transform="skewX(-6) translate(12 0)">PAIXÃO</text>
-<rect x="62" y="132" width="76" height="4" rx="2" fill="${p.detalhe}"/></svg>`;
-const bg=(c)=>`radial-gradient(circle at 50% 40%,${c},#0b0c14)`;
-
-$("#shirts").innerHTML=PRODUTOS.camisas.map((p,i)=>`<article class="card rv" style="--d:${i*.12}s">${p.tag?`<span class="badge">${p.tag}</span>`:""}
-<div class="thumb" style="background:${bg("#2a2d40")}">${shirtSvg(p)}<img class="wm" src="${LOGO}" alt=""></div>
+const bg=c=>`radial-gradient(circle at 50% 40%,${c},#0b0c14)`;
+const SIZES=["P","M","G","GG"];
+$("#shirts").innerHTML=PRODUTOS.camisas.map((p,i)=>`<article class="card rv" style="--d:${(i%3)*.1}s">${p.tag?`<span class="badge">${p.tag}</span>`:""}
+<button class="ph" data-zoom="${p.img}" data-alt="${esc(p.nome)}" aria-label="Ampliar foto de ${esc(p.nome)}"><img src="${p.img}" alt="${esc(p.nome)}" loading="lazy"><span class="zoom">Ver frente e costas</span><img class="wm" src="${LOGO}" alt=""></button>
 <div class="info"><h3>${esc(p.nome)}</h3><p>${esc(p.desc)}</p><div class="price">${priceTxt(p.preco)}</div>
-<div class="row"><span class="note">Tamanho</span><div class="sizes" role="radiogroup" aria-label="Tamanho">${["P","M","G","GG"].map(t=>`<input type="radio" name="t-${p.id}" id="t-${p.id}-${t}" value="${t}" ${t==="M"?"checked":""}><label for="t-${p.id}-${t}">${t}</label>`).join("")}</div></div>
-<button class="add" data-id="${p.id}" data-tipo="camisa">Adicionar ao carrinho</button></div></article>`).join("");
+${p.tam?`<div class="row"><span class="note">Tamanho</span><div class="sizes" role="radiogroup" aria-label="Tamanho">${SIZES.map(t=>`<input type="radio" name="t-${p.id}" id="t-${p.id}-${t}" value="${t}" ${t==="M"?"checked":""}><label for="t-${p.id}-${t}">${t}</label>`).join("")}</div></div>`:`<div class="note">Tamanho único</div>`}
+<button class="add" data-id="${p.id}">Adicionar ao carrinho</button></div></article>`).join("");
 
-$("#books").innerHTML=PRODUTOS.livros.map((p,i)=>`<article class="card rv" style="--d:${(i%4)*.1}s">${p.tag?`<span class="badge">${p.tag}</span>`:""}
-<div class="thumb" style="background:${bg("#2b1a12")}">${p.capa?`<img class="cover" src="${p.capa}" alt="Capa do livro ${esc(p.nome)}" loading="lazy">`:
-`<div class="book3d ${p.cls}"><div>${p.coroa?'<div style="font-size:1.5rem">♛</div>':''}<div class="t">${esc(p.nome)}</div></div><div class="s">${esc(p.sub)}</div><div class="a">Pr. Leo de Oliveira</div></div>`}<img class="wm" src="${LOGO}" alt=""></div>
+$("#books").innerHTML=PRODUTOS.livros.map((p,i)=>`<article class="card rv" style="--d:${(i%3)*.1}s">${p.tag?`<span class="badge">${p.tag}</span>`:""}
+<div class="thumb" style="background:${bg("#2b1a12")}"><img class="cover" src="${p.img}" alt="Capa do livro ${esc(p.nome)}" loading="lazy"><img class="wm" src="${LOGO}" alt=""></div>
 <div class="info"><h3>${esc(p.nome)}</h3><p>${esc(p.desc)}</p><div class="price">${priceTxt(p.preco)}</div>
-<button class="add" data-id="${p.id}" data-tipo="livro">Adicionar ao carrinho</button></div></article>`).join("");
+<button class="add" data-id="${p.id}">Adicionar ao carrinho</button></div></article>`).join("");
 
 const all=[...PRODUTOS.camisas,...PRODUTOS.livros];
-const miniHtml=p=>{
-  if(p.detalhe)return `<div class="mini">${shirtSvg(p)}<img class="lg" src="${LOGO}" alt=""></div>`;
-  if(p.capa)return `<div class="mini"><img class="cv" src="${p.capa}" alt=""><img class="lg" src="${LOGO}" alt=""></div>`;
-  return `<div class="mini"><div class="bk" style="background:${p.cor}"></div><img class="lg" src="${LOGO}" alt=""></div>`;
-};
+const miniHtml=p=>`<div class="mini"><img class="pimg" src="${p.img}" alt=""><img class="lg" src="${LOGO}" alt=""></div>`;
 
 /* carrinho */
 function render(){
   const n=cart.reduce((s,i)=>s+i.q,0);
   $("#count").textContent=n;$("#tot").textContent=n;
-  $("#items").innerHTML=cart.length?cart.map((i,k)=>{const p=all.find(x=>x.id===i.id)||{};return `<div class="it">${miniHtml(p)}<div class="d">${esc(i.nome)}<small>${i.tam?"Tamanho "+esc(i.tam):"Livro"}</small>
+  $("#items").innerHTML=cart.length?cart.map((i,k)=>{const p=all.find(x=>x.id===i.id)||{};return `<div class="it">${miniHtml(p)}<div class="d">${esc(i.nome)}<small>${i.tam?"Tamanho "+esc(i.tam):(String(i.id).startsWith("l")?"Livro":"Tamanho único")}</small>
   <div class="qty"><button data-k="${k}" data-d="-1" aria-label="Menos">−</button>${i.q}<button data-k="${k}" data-d="1" aria-label="Mais">+</button></div></div>
   <button class="rm" data-k="${k}" data-rm="1" aria-label="Remover">✕</button></div>`}).join(""):
   `<div class="empty"><img src="${LOGO}" alt=""><strong>Seu carrinho está vazio</strong><div class="note" style="margin-top:6px">Escolha uma camisa ou um livro para começar.</div></div>`;
@@ -445,7 +460,7 @@ document.addEventListener("click",e=>{
   const add=e.target.closest(".add");
   if(add){
     const p=all.find(x=>x.id===add.dataset.id);
-    const tam=add.dataset.tipo==="camisa"?(document.querySelector(`input[name="t-${p.id}"]:checked`)||{}).value:"";
+    const tam=p.tam?(document.querySelector(`input[name="t-${p.id}"]:checked`)||{}).value:"";
     const f=cart.find(i=>i.id===p.id&&i.tam===tam);
     f?f.q++:cart.push({id:p.id,nome:p.nome,tam,q:1});
     render();flyLogo(add);toast(`${p.nome} no carrinho`);
@@ -455,6 +470,15 @@ document.addEventListener("click",e=>{
   const rm=e.target.closest(".rm");
   if(rm){cart.splice(+rm.dataset.k,1);render()}
 });
+
+/* ampliar foto */
+const lb=$("#lb");
+document.addEventListener("click",e=>{
+  const z=e.target.closest("[data-zoom]");
+  if(z){$("#lbimg").src=z.dataset.zoom;$("#lbimg").alt=z.dataset.alt;$("#lbcap").textContent=z.dataset.alt;lb.classList.add("on")}
+  if(e.target.closest("#lbx")||e.target===lb)lb.classList.remove("on");
+});
+addEventListener("keydown",e=>{if(e.key==="Escape")lb.classList.remove("on")});
 
 /* tilt 3D nos cards */
 if(!reduce&&matchMedia("(hover:hover)").matches){
